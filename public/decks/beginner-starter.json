@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "decks": [
+    {
+      "id": "getting-around-starter",
+      "name": "Getting around",
+      "description": "Original starter words for finding your way around town",
+      "color": "mint",
+      "cards": [
+        {
+          "id": "station",
+          "english": "Train station",
+          "spanish": "Estación de tren",
+          "kana": "えき",
+          "kanji": "駅",
+          "reading": "eki",
+          "example": "駅はどこですか。",
+          "exampleTranslation": "¿Dónde está la estación?",
+          "dueAt": 0,
+          "interval": 0,
+          "repetitions": 0
+        },
+        {
+          "id": "ticket",
+          "english": "Ticket",
+          "spanish": "Boleto",
+          "kana": "きっぷ",
+          "kanji": "切符",
+          "reading": "kippu",
+          "example": "きっぷを買います。",
+          "exampleTranslation": "Compro un boleto.",
+          "dueAt": 0,
+          "interval": 0,
+          "repetitions": 0
+        },
+        {
+          "id": "left",
+          "english": "Left",
+          "spanish": "Izquierda",
+          "kana": "ひだり",
+          "kanji": "左",
+          "reading": "hidari",
+          "example": "左に曲がります。",
+          "exampleTranslation": "Giro a la izquierda.",
+          "dueAt": 0,
+          "interval": 0,
+          "repetitions": 0
+        },
+        {
+          "id": "right",
+          "english": "Right",
+          "spanish": "Derecha",
+          "kana": "みぎ",
+          "kanji": "右",
+          "reading": "migi",
+          "example": "右に曲がってください。",
+          "exampleTranslation": "Gire a la derecha, por favor.",
+          "dueAt": 0,
+          "interval": 0,
+          "repetitions": 0
+        }
+      ]
+    }
+  ]
+}
