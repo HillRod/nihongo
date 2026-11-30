@@ -555,7 +555,7 @@ h1 {
 .study-deck-list { display: grid; gap: 9px; margin-top: 21px; }
 .study-deck-option { display: flex; align-items: center; gap: 13px; padding: 13px; background: #fff; border: 1px solid #efebe5; border-radius: 10px; cursor: pointer; transition: border-color .16s, background .16s; }
 .study-deck-option:hover, .study-deck-option.checked { border-color: #dfb4a5; background: #fffdfa; }
-.study-deck-option > input, .deck-choice-row > input, .select-all-option > input, .import-mode-options input, .replace-warning input { width: 15px; height: 15px; margin: 0; accent-color: #c9755d; cursor: pointer; }
+.study-deck-option > input, .deck-choice-row > input, .select-all-option > input, .import-mode-options input, .replace-warning input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent-strong); cursor: pointer; }
 .study-deck-option .deck-row-art { width: 42px; height: 42px; }
 .study-deck-info { display: grid; gap: 4px; min-width: 0; }
 .study-deck-info strong { color: #514940; font-size: 11px; font-weight: 650; }
@@ -758,4 +758,387 @@ h1 {
   .form-pair { grid-template-columns: 1fr; }
   .modal { padding: 23px 19px; }
   .toast { right: 12px; bottom: 77px; left: 12px; max-width: unset; }
+}
+
+.brand-mark { background: var(--accent); }
+.brand-period, .accent-dot { color: var(--accent); }
+.nav-item:hover, .nav-item.active { color: var(--accent-strong); background: var(--accent-soft); }
+.nav-count { color: var(--accent-strong); background: var(--accent-pale); }
+.tiny-add:hover { color: var(--accent-strong); background: var(--accent-soft); }
+.deck-dot.coral { background: var(--accent); }
+.tip-icon, .metric-icon, .tip-sun { color: var(--accent-strong); background: var(--accent-soft); }
+.streak-pill span, .streak-flower { color: var(--accent); }
+.streak-days span.done { background: var(--accent); }
+.daily-card { background: var(--hero-background); }
+.daily-copy h2 span { color: var(--hero-highlight); }
+.daily-button { color: var(--hero-button-text); background: var(--hero-button-background); }
+.sun-disc { background: var(--hero-disc); }
+.art-kanji { text-shadow: 2px 3px 0 rgba(68, 47, 94, .16); }
+.metric-icon { color: var(--accent-strong); }
+.text-link, .deck-card-study { color: var(--accent-strong); }
+.deck-row:hover { border-color: var(--accent); }
+.deck-row-art.coral, .deck-card-art.coral { color: var(--accent-strong); background: var(--accent-soft); }
+.add-deck-button:hover { color: var(--accent-strong); border-color: var(--accent); }
+.add-deck-button > span { color: var(--accent-strong); background: var(--accent-soft); }
+.week-bar.filled, .progress-track span { background: var(--accent); }
+.primary-button, .reveal-button { background: var(--accent-strong); border-color: var(--accent-strong); }
+.primary-button:hover, .reveal-button:hover { background: #68479d; }
+.outline-button:hover { color: var(--accent-strong); border-color: var(--accent); }
+.deck-card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(146, 116, 198, .14); }
+.deck-card-study { color: var(--accent-strong); }
+.study-deck-option:hover, .study-deck-option.checked { border-color: var(--accent); }
+.study-deck-option > input, .deck-choice-row > input, .select-all-option > input { accent-color: var(--accent-strong); }
+.card-tag { color: var(--accent-strong); background: var(--accent-soft); }
+.answer-divider { background: #e4d9ef; }
+.session-note svg { color: var(--accent); }
+.progress-ring { color: var(--accent-strong); }
+.theme-toggle { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 8px; }
+.theme-toggle:hover { color: var(--accent-strong); background: var(--accent-soft); }
+
+.app-shell[data-theme='dark'] {
+  --theme-page: #141318;
+  --theme-surface: #1d1b22;
+  --theme-surface-raised: #24222a;
+  --theme-surface-soft: #292630;
+  --theme-border: #37333f;
+  --theme-text: #cbc6d2;
+  --theme-heading: #f0edf5;
+  --theme-muted: #a7a1af;
+  --theme-faint: #8e8897;
+  color: var(--theme-text);
+  background: var(--theme-page);
+}
+
+.app-shell[data-theme='dark'] .sidebar,
+.app-shell[data-theme='dark'] .metric-card,
+.app-shell[data-theme='dark'] .streak-card,
+.app-shell[data-theme='dark'] .deck-row,
+.app-shell[data-theme='dark'] .deck-card,
+.app-shell[data-theme='dark'] .selected-deck-panel,
+.app-shell[data-theme='dark'] .study-deck-option,
+.app-shell[data-theme='dark'] .flashcard,
+.app-shell[data-theme='dark'] .rating,
+.app-shell[data-theme='dark'] .shuffle-button,
+.app-shell[data-theme='dark'] .outline-button,
+.app-shell[data-theme='dark'] .modal,
+.app-shell[data-theme='dark'] .storage-message {
+  color: var(--theme-text);
+  background: var(--theme-surface);
+  border-color: var(--theme-border);
+}
+
+.app-shell[data-theme='dark'] .topbar,
+.app-shell[data-theme='dark'] .mobile-nav {
+  background: rgba(25, 23, 30, .96);
+  border-color: var(--theme-border);
+}
+
+.app-shell[data-theme='dark'] .sidebar-tip,
+.app-shell[data-theme='dark'] .practice-tip,
+.app-shell[data-theme='dark'] .progress-feature,
+.app-shell[data-theme='dark'] .example-box,
+.app-shell[data-theme='dark'] .flip-key,
+.app-shell[data-theme='dark'] .metric-icon,
+.app-shell[data-theme='dark'] .tip-icon,
+.app-shell[data-theme='dark'] .tip-sun,
+.app-shell[data-theme='dark'] .add-deck-button > span {
+  background: var(--theme-surface-soft);
+}
+
+.app-shell[data-theme='dark'] .sidebar,
+.app-shell[data-theme='dark'] .profile,
+.app-shell[data-theme='dark'] .practice-aside,
+.app-shell[data-theme='dark'] .card-list,
+.app-shell[data-theme='dark'] .card-list-row,
+.app-shell[data-theme='dark'] .selected-deck-panel,
+.app-shell[data-theme='dark'] .deck-choice-list {
+  border-color: var(--theme-border);
+}
+
+.app-shell[data-theme='dark'] .deck-selection-toolbar {
+  color: var(--theme-muted);
+}
+
+.app-shell[data-theme='dark'] .brand-name,
+.app-shell[data-theme='dark'] h1,
+.app-shell[data-theme='dark'] h2,
+.app-shell[data-theme='dark'] h3,
+.app-shell[data-theme='dark'] .breadcrumb strong,
+.app-shell[data-theme='dark'] .streak-card strong,
+.app-shell[data-theme='dark'] .metric-card > strong,
+.app-shell[data-theme='dark'] .section-heading h2,
+.app-shell[data-theme='dark'] .deck-card-title h3,
+.app-shell[data-theme='dark'] .deck-row-info strong,
+.app-shell[data-theme='dark'] .panel-title-row h2,
+.app-shell[data-theme='dark'] .card-list-kana,
+.app-shell[data-theme='dark'] .card-list-meaning,
+.app-shell[data-theme='dark'] .prompt-word,
+.app-shell[data-theme='dark'] .answer-kana,
+.app-shell[data-theme='dark'] .answer-meaning,
+.app-shell[data-theme='dark'] .answer-kanji,
+.app-shell[data-theme='dark'] .example-box p,
+.app-shell[data-theme='dark'] .modal h2,
+.app-shell[data-theme='dark'] .study-deck-info strong,
+.app-shell[data-theme='dark'] .profile strong,
+.app-shell[data-theme='dark'] .practice-tip p,
+.app-shell[data-theme='dark'] .progress-feature h2,
+.app-shell[data-theme='dark'] .card-list-kanji {
+  color: var(--theme-heading);
+}
+
+.app-shell[data-theme='dark'] .sidebar-label,
+.app-shell[data-theme='dark'] .eyebrow,
+.app-shell[data-theme='dark'] .sidebar-tip > span,
+.app-shell[data-theme='dark'] .profile span,
+.app-shell[data-theme='dark'] .breadcrumb,
+.app-shell[data-theme='dark'] .welcome-subtitle,
+.app-shell[data-theme='dark'] .page-intro,
+.app-shell[data-theme='dark'] .metric-top,
+.app-shell[data-theme='dark'] .metric-detail,
+.app-shell[data-theme='dark'] .deck-card-title > span,
+.app-shell[data-theme='dark'] .deck-card-content > p,
+.app-shell[data-theme='dark'] .deck-row-info small,
+.app-shell[data-theme='dark'] .panel-title-row p,
+.app-shell[data-theme='dark'] .card-list-meaning small,
+.app-shell[data-theme='dark'] .prompt-label,
+.app-shell[data-theme='dark'] .prompt-hint,
+.app-shell[data-theme='dark'] .card-number,
+.app-shell[data-theme='dark'] .flip-hint,
+.app-shell[data-theme='dark'] .answer-reading,
+.app-shell[data-theme='dark'] .example-box span,
+.app-shell[data-theme='dark'] .session-note,
+.app-shell[data-theme='dark'] .progress-feature p,
+.app-shell[data-theme='dark'] .modal > p,
+.app-shell[data-theme='dark'] .modal-form label,
+.app-shell[data-theme='dark'] .deck-choice-info small,
+.app-shell[data-theme='dark'] .import-mode-options legend,
+.app-shell[data-theme='dark'] .import-mode-options small,
+.app-shell[data-theme='dark'] .week-progress-head span + span {
+  color: var(--theme-muted);
+}
+
+.app-shell[data-theme='dark'] .nav-item,
+.app-shell[data-theme='dark'] .deck-link,
+.app-shell[data-theme='dark'] .icon-button,
+.app-shell[data-theme='dark'] .add-deck-button,
+.app-shell[data-theme='dark'] .back-link,
+.app-shell[data-theme='dark'] .shuffle-button,
+.app-shell[data-theme='dark'] .outline-button,
+.app-shell[data-theme='dark'] .study-deck-count,
+.app-shell[data-theme='dark'] .deck-row-arrow {
+  color: var(--theme-muted);
+}
+
+.app-shell[data-theme='dark'] .nav-item:hover,
+.app-shell[data-theme='dark'] .nav-item.active {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+}
+
+.app-shell[data-theme='dark'] .deck-link:hover,
+.app-shell[data-theme='dark'] .deck-link.chosen,
+.app-shell[data-theme='dark'] .deck-row:hover,
+.app-shell[data-theme='dark'] .deck-choice-row:hover,
+.app-shell[data-theme='dark'] .week-bar:not(.filled) {
+  background: var(--theme-surface-raised);
+}
+
+.app-shell[data-theme='dark'] .add-deck-button {
+  border-color: var(--theme-border);
+}
+
+.app-shell[data-theme='dark'] .sidebar-tip p {
+  color: var(--theme-text);
+}
+
+.app-shell[data-theme='dark'] .avatar {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.app-shell[data-theme='dark'] .streak-pill {
+  color: var(--theme-muted);
+  background: var(--theme-surface-soft);
+  border-color: var(--theme-border);
+}
+
+.app-shell[data-theme='dark'] .streak-days span {
+  color: var(--theme-muted);
+  background: var(--theme-surface-raised);
+}
+
+.app-shell[data-theme='dark'] .streak-days span.done {
+  color: #211a2c;
+  background: var(--accent);
+}
+
+.app-shell[data-theme='dark'] .daily-card {
+  background: var(--hero-background);
+  border: 1px solid #443853;
+}
+
+.app-shell[data-theme='dark'] .daily-copy h2,
+.app-shell[data-theme='dark'] .daily-copy h2 span {
+  color: var(--theme-heading);
+}
+
+.app-shell[data-theme='dark'] .sun-disc {
+  background: var(--hero-disc);
+}
+
+.app-shell[data-theme='dark'] .art-kana,
+.app-shell[data-theme='dark'] .art-flower {
+  color: #d3c2ee;
+}
+
+.app-shell[data-theme='dark'] .art-orbit {
+  border-color: rgba(204, 184, 235, .38);
+}
+
+.app-shell[data-theme='dark'] .art-dot {
+  background: #c1a6e5;
+}
+
+.app-shell[data-theme='dark'] .daily-button {
+  color: var(--hero-button-text);
+  background: var(--hero-button-background);
+}
+
+.app-shell[data-theme='dark'] .deck-row-art.coral,
+.app-shell[data-theme='dark'] .deck-card-art.coral {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.app-shell[data-theme='dark'] .deck-row-art.lavender,
+.app-shell[data-theme='dark'] .deck-card-art.lavender {
+  color: #b7addc;
+  background: #302c3c;
+}
+
+.app-shell[data-theme='dark'] .deck-row-art.mint,
+.app-shell[data-theme='dark'] .deck-card-art.mint {
+  color: #9ac3ad;
+  background: #25352f;
+}
+
+.app-shell[data-theme='dark'] .deck-card.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(182, 155, 233, .14);
+}
+
+.app-shell[data-theme='dark'] .deck-row-progress,
+.app-shell[data-theme='dark'] .mini-progress,
+.app-shell[data-theme='dark'] .progress-track {
+  background: var(--theme-border);
+}
+
+.app-shell[data-theme='dark'] .card-tag {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.app-shell[data-theme='dark'] .answer-tag {
+  color: #a4cdb0;
+  background: #28372f;
+}
+
+.app-shell[data-theme='dark'] .answer-divider {
+  background: var(--theme-border);
+}
+
+.app-shell[data-theme='dark'] .flashcard.flipped {
+  background: var(--theme-surface-raised);
+}
+
+.app-shell[data-theme='dark'] .rating {
+  background: var(--theme-surface);
+}
+
+.app-shell[data-theme='dark'] .rating small,
+.app-shell[data-theme='dark'] .streak-card span,
+.app-shell[data-theme='dark'] .deck-card-title > span,
+.app-shell[data-theme='dark'] .deck-row-info small,
+.app-shell[data-theme='dark'] .card-list-more,
+.app-shell[data-theme='dark'] .card-list-kanji,
+.app-shell[data-theme='dark'] .week-day {
+  color: var(--theme-faint);
+}
+
+.app-shell[data-theme='dark'] .flip-key {
+  color: var(--theme-muted);
+  border-color: var(--theme-border);
+}
+
+.app-shell[data-theme='dark'] .card-decoration {
+  color: #302a38;
+}
+
+.app-shell[data-theme='dark'] .modal-backdrop {
+  background: rgba(5, 4, 8, .68);
+}
+
+.app-shell[data-theme='dark'] .modal-close {
+  color: var(--theme-muted);
+  background: var(--theme-surface-soft);
+}
+
+.app-shell[data-theme='dark'] .modal-form input {
+  color: var(--theme-heading);
+  background: var(--theme-surface-raised);
+  border-color: var(--theme-border);
+}
+
+.app-shell[data-theme='dark'] .modal-form input::placeholder {
+  color: var(--theme-faint);
+}
+
+.app-shell[data-theme='dark'] .import-mode-options {
+  border-color: var(--theme-border);
+}
+
+.app-shell[data-theme='dark'] .import-mode-options strong,
+.app-shell[data-theme='dark'] .deck-choice-info strong,
+.app-shell[data-theme='dark'] .select-all-option {
+  color: var(--theme-text);
+}
+
+.app-shell[data-theme='dark'] .deck-choice-list {
+  border-color: var(--theme-border);
+}
+
+.app-shell[data-theme='dark'] .replace-warning {
+  color: #f0aaa0;
+  background: #382422;
+  border-color: #70423d;
+}
+
+.app-shell[data-theme='dark'] .toast {
+  color: var(--theme-text);
+  background: var(--theme-surface-raised);
+  border-color: var(--theme-border);
+}
+
+.app-shell[data-theme='dark'] .mobile-nav button.active {
+  color: var(--accent);
+}
+
+.app-shell[data-theme='dark'] .week-bar:not(.filled) {
+  background: var(--theme-border);
+}
+
+.app-shell[data-theme='dark'] .primary-button:not(.danger-button),
+.app-shell[data-theme='dark'] .reveal-button {
+  color: #fff;
+  background: #7657a7;
+  border-color: #7657a7;
+}
+
+.app-shell[data-theme='dark'] .primary-button:not(.danger-button):hover,
+.app-shell[data-theme='dark'] .reveal-button:hover {
+  background: #8969bb;
+}
+
+.app-shell[data-theme='dark'] .progress-ring {
+  background: radial-gradient(closest-side, var(--theme-surface-soft) 82%, transparent 84%), conic-gradient(var(--accent) 0%, var(--accent) var(--ring, 0%), var(--theme-border) 0);
 }
