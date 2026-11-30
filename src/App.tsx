@@ -1,31 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { loadStoredData, saveStoredData } from './storage'
+import type { AppData, Deck, Flashcard, StudyCardRef } from './types'
 import './App.css'
 
-type Flashcard = {
-  id: string
-  english: string
-  spanish: string
-  kana: string
-  kanji: string
-  reading: string
-  example: string
-  exampleTranslation: string
-  dueAt: number
-  interval: number
-  repetitions: number
-}
-
-type Deck = {
-  id: string
-  name: string
-  description: string
-  color: string
-  cards: Flashcard[]
-}
-
-type AppData = { decks: Deck[]; studiedToday: number; lastStudyDate: string; studyDates: string[] }
-
-const STORAGE_KEY = 'nihongo-study-data-v1'
 const today = () => new Date().toISOString().slice(0, 10)
 const createId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 
@@ -96,34 +73,49 @@ const initialData: AppData = {
   studyDates: [],
 }
 
-function loadData(): AppData {
-  const saved = localStorage.getItem(STORAGE_KEY)
-  if (!saved) return initialData
+function isImportedDeck(value: unknown): value is Deck {
+  if (typeof value !== 'object' || value === null) return false
+  const deck = value as Record<string, unknown>
+  return (
+    typeof deck.id === 'string' &&
+    typeof deck.name === 'string' &&
+    typeof deck.description === 'string' &&
+    typeof deck.color === 'string' &&
+    Array.isArray(deck.cards) &&
+    deck.cards.every((value) => {
+      if (typeof value !== 'object' || value === null) return false
+      const card = value as Record<string, unknown>
+      return (
+        typeof card.id === 'string' &&
+        typeof card.english === 'string' &&
+        typeof card.spanish === 'string' &&
+        typeof card.kana === 'string' &&
+        typeof card.kanji === 'string' &&
+        typeof card.reading === 'string' &&
+        typeof card.example === 'string' &&
+        typeof card.exampleTranslation === 'string' &&
+        typeof card.dueAt === 'number' &&
+        typeof card.interval === 'number' &&
+        typeof card.repetitions === 'number'
+      )
+    })
+  )
+}
 
-  try {
-    const parsed: unknown = JSON.parse(saved)
-    if (
-      typeof parsed === 'object' &&
-      parsed !== null &&
-      'decks' in parsed &&
-      Array.isArray(parsed.decks) &&
-      'studiedToday' in parsed &&
-      typeof parsed.studiedToday === 'number' &&
-      'lastStudyDate' in parsed &&
-      typeof parsed.lastStudyDate === 'string'
-    ) {
-      const data = parsed as AppData
-      return {
-        ...data,
-        studiedToday: data.lastStudyDate === today() ? data.studiedToday : 0,
-        lastStudyDate: today(),
-        studyDates: Array.isArray(data.studyDates) ? data.studyDates : [],
-      }
-    }
-  } catch {
-    throw new Error('Your saved study data could not be read. Clear the damaged browser storage to continue.')
+function parseDeckBundle(value: unknown): Deck[] {
+  if (typeof value !== 'object' || value === null || !('decks' in value) || !Array.isArray(value.decks)) {
+    throw new Error('Choose a Nihongo deck JSON file with a decks array.')
   }
-  throw new Error('Your saved study data has an unsupported format.')
+  const candidates: unknown[] = value.decks
+  if (candidates.length === 0 || !candidates.every(isImportedDeck)) {
+    throw new Error('This file contains an invalid deck or card. No decks were imported.')
+  }
+  const ids = new Set<string>()
+  return candidates.map((deck) => {
+    const id = ids.has(deck.id) ? createId() : deck.id
+    ids.add(id)
+    return { ...deck, id }
+  })
 }
 
 const iconPaths: Record<string, React.ReactNode> = {
@@ -150,26 +142,64 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
 }
 
 function App() {
-  const [data, setData] = useState<AppData>(() => loadData())
+  const [data, setData] = useState<AppData>(initialData)
+  const [dataReady, setDataReady] = useState(false)
+  const [storageError, setStorageError] = useState('')
   const [now, setNow] = useState(() => Date.now())
   const [activeNav, setActiveNav] = useState('Overview')
   const [selectedDeckId, setSelectedDeckId] = useState(data.decks[0]?.id ?? '')
+  const [selectedStudyDeckIds, setSelectedStudyDeckIds] = useState<string[]>(initialData.decks[0] ? [initialData.decks[0].id] : [])
   const [isStudying, setIsStudying] = useState(false)
   const [isFlipped, setIsFlipped] = useState(false)
   const [cardIndex, setCardIndex] = useState(0)
-  const [studyQueue, setStudyQueue] = useState<string[]>([])
+  const [studyQueue, setStudyQueue] = useState<StudyCardRef[]>([])
   const [showDeckForm, setShowDeckForm] = useState(false)
   const [showCardForm, setShowCardForm] = useState(false)
+  const [showExportModal, setShowExportModal] = useState(false)
+  const [showImportModal, setShowImportModal] = useState(false)
+  const [exportSelectedIds, setExportSelectedIds] = useState<string[]>([])
+  const [importPreview, setImportPreview] = useState<Deck[]>([])
+  const [importSelectedIds, setImportSelectedIds] = useState<string[]>([])
+  const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge')
+  const [confirmReplace, setConfirmReplace] = useState(false)
   const [notice, setNotice] = useState('')
   const importRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
-  }, [data])
+    let active = true
+    loadStoredData(initialData).then((restored) => {
+      if (!active) return
+      const currentData = {
+        ...restored,
+        studiedToday: restored.lastStudyDate === today() ? restored.studiedToday : 0,
+        lastStudyDate: today(),
+      }
+      setData(currentData)
+      setSelectedDeckId(currentData.decks[0]?.id ?? '')
+      setSelectedStudyDeckIds(currentData.decks[0] ? [currentData.decks[0].id] : [])
+      setDataReady(true)
+    }).catch((error: unknown) => {
+      if (active) setStorageError(error instanceof Error ? error.message : 'Could not load the local study database.')
+    })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    if (!dataReady) return
+    let active = true
+    saveStoredData(data).then(() => {
+      if (active) setStorageError('')
+    }).catch((error: unknown) => {
+      if (active) setStorageError(error instanceof Error ? error.message : 'Could not save your study data.')
+    })
+    return () => { active = false }
+  }, [data, dataReady])
 
   const selectedDeck = data.decks.find((deck) => deck.id === selectedDeckId) ?? data.decks[0]
+  const selectedStudyDecks = data.decks.filter((deck) => selectedStudyDeckIds.includes(deck.id))
   const allCards = data.decks.flatMap((deck) => deck.cards.map((card) => ({ ...card, deckId: deck.id })))
   const dueCount = allCards.filter((card) => card.dueAt <= now).length
+  const selectedDueCount = selectedStudyDecks.flatMap((deck) => deck.cards).filter((card) => card.dueAt <= now).length
   const reviewedCount = data.lastStudyDate === today() ? data.studiedToday : 0
   const studyDateSet = useMemo(() => new Set(data.studyDates), [data.studyDates])
   const streakCount = useMemo(() => {
@@ -197,8 +227,9 @@ function App() {
     })
   }, [now])
   const todayLabel = useMemo(() => new Date(now).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }), [now])
-  const currentCardId = studyQueue[cardIndex]
-  const currentCard = selectedDeck?.cards.find((card) => card.id === currentCardId)
+  const currentRef = studyQueue[cardIndex]
+  const currentDeck = data.decks.find((deck) => deck.id === currentRef?.deckId)
+  const currentCard = currentDeck?.cards.find((card) => card.id === currentRef?.cardId)
   const averageMastery = useMemo(() => {
     if (!allCards.length) return 0
     return Math.round(allCards.reduce((sum, card) => sum + Math.min(card.repetitions * 12, 100), 0) / allCards.length)
@@ -206,13 +237,25 @@ function App() {
 
   const openStudy = (deck?: Deck) => {
     const target = deck ?? selectedDeck
-    if (!target || target.cards.length === 0) {
-      setNotice('Add a card to this deck before starting a study session.')
+    if (!target) {
+      setNotice('Create or import a deck before starting a study session.')
       return
     }
     setSelectedDeckId(target.id)
-    const dueCards = target.cards.filter((card) => card.dueAt <= Date.now())
-    const queue = (dueCards.length ? dueCards : target.cards).map((card) => card.id).sort(() => Math.random() - 0.5)
+    startStudyWithDecks([target.id])
+  }
+
+  const startStudyWithDecks = (deckIds: string[]) => {
+    const decks = data.decks.filter((deck) => deckIds.includes(deck.id))
+    const cards = decks.flatMap((deck) => deck.cards.map((card) => ({ deckId: deck.id, cardId: card.id, dueAt: card.dueAt })))
+    if (cards.length === 0) {
+      setNotice('Choose at least one deck that contains cards to study.')
+      return
+    }
+    const dueCards = cards.filter((card) => card.dueAt <= Date.now())
+    const queue = (dueCards.length ? dueCards : cards).map(({ deckId, cardId }) => ({ deckId, cardId })).sort(() => Math.random() - 0.5)
+    setSelectedStudyDeckIds(decks.map((deck) => deck.id))
+    if (decks.length === 1) setSelectedDeckId(decks[0].id)
     setStudyQueue(queue)
     setCardIndex(0)
     setIsFlipped(false)
@@ -221,7 +264,7 @@ function App() {
   }
 
   const rateCard = (rating: 'again' | 'hard' | 'good' | 'easy') => {
-    if (!selectedDeck || !currentCard) return
+    if (!currentDeck || !currentCard) return
     const reviewTime = Date.now()
     const days = { again: 0, hard: Math.max(1, currentCard.interval || 1), good: Math.max(3, currentCard.interval * 2 || 3), easy: Math.max(7, currentCard.interval * 3 || 7) }
     const interval = days[rating]
@@ -231,7 +274,7 @@ function App() {
       studiedToday: current.lastStudyDate === today() ? current.studiedToday + 1 : 1,
       lastStudyDate: today(),
       studyDates: [...new Set([...current.studyDates, today()])],
-      decks: current.decks.map((deck) => deck.id !== selectedDeck.id ? deck : {
+      decks: current.decks.map((deck) => deck.id !== currentDeck.id ? deck : {
         ...deck,
         cards: deck.cards.map((card) => card.id !== currentCard.id ? card : {
           ...card,
@@ -287,36 +330,80 @@ function App() {
   }
 
   const exportDecks = () => {
-    const blob = new Blob([JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), decks: data.decks }, null, 2)], { type: 'application/json' })
+    const decks = data.decks.filter((deck) => exportSelectedIds.includes(deck.id))
+    if (decks.length === 0) {
+      setNotice('Select at least one deck to export.')
+      return
+    }
+    const blob = new Blob([JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), decks }, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = 'nihongo-decks.json'
+    link.download = `nihongo-decks-${decks.length === data.decks.length ? 'all' : 'selected'}.json`
+    document.body.append(link)
     link.click()
-    URL.revokeObjectURL(url)
-    setNotice('Your decks have been exported as JSON.')
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    setShowExportModal(false)
+    setNotice(`Exported ${decks.length} ${decks.length === 1 ? 'deck' : 'decks'} as JSON.`)
+  }
+
+  const beginImport = (decks: Deck[]) => {
+    setImportPreview(decks)
+    setImportSelectedIds(decks.map((deck) => deck.id))
+    setImportMode('merge')
+    setConfirmReplace(false)
+    setShowImportModal(true)
   }
 
   const importDecks = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     if (!file) return
     try {
-      const parsed: unknown = JSON.parse(await file.text())
-      if (typeof parsed !== 'object' || parsed === null || !('decks' in parsed) || !Array.isArray(parsed.decks)) throw new Error('Choose a Nihongo deck JSON file with a decks array.')
-      const incoming = parsed.decks as Deck[]
-      if (!incoming.every((deck) => typeof deck.id === 'string' && typeof deck.name === 'string' && Array.isArray(deck.cards) && deck.cards.every((card) => typeof card.id === 'string' && typeof card.english === 'string' && typeof card.kana === 'string'))) {
-        throw new Error('This file contains an invalid deck or card. No decks were imported.')
-      }
-      setData((current) => {
-        const ids = new Set(current.decks.map((deck) => deck.id))
-        const imported = incoming.map((deck) => ids.has(deck.id) ? { ...deck, id: createId() } : deck)
-        return { ...current, decks: [...current.decks, ...imported] }
-      })
-      setNotice(`Imported ${incoming.length} ${incoming.length === 1 ? 'deck' : 'decks'} successfully.`)
+      beginImport(parseDeckBundle(JSON.parse(await file.text()) as unknown))
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'The selected file could not be imported.')
     }
     event.target.value = ''
+  }
+
+  const importProjectDecks = async () => {
+    try {
+      const response = await fetch('/decks/beginner-starter.json')
+      if (!response.ok) throw new Error(`Could not load the project deck file (HTTP ${response.status}).`)
+      beginImport(parseDeckBundle(await response.json() as unknown))
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'The project deck file could not be loaded.')
+    }
+  }
+
+  const applyImport = () => {
+    const selected = importPreview.filter((deck) => importSelectedIds.includes(deck.id))
+    if (selected.length === 0) {
+      setNotice('Select at least one deck to import.')
+      return
+    }
+    if (importMode === 'replace' && !confirmReplace) return
+
+    const existingIds = new Set(importMode === 'merge' ? data.decks.map((deck) => deck.id) : [])
+    const imported = selected.map((deck) => {
+      const id = existingIds.has(deck.id) ? createId() : deck.id
+      existingIds.add(id)
+      return { ...deck, id }
+    })
+
+    setData((current) => importMode === 'replace'
+      ? { ...current, decks: imported, studiedToday: 0, lastStudyDate: today(), studyDates: [] }
+      : { ...current, decks: [...current.decks, ...imported] })
+    setSelectedDeckId(imported[0].id)
+    setSelectedStudyDeckIds(imported.map((deck) => deck.id))
+    setImportPreview([])
+    setShowImportModal(false)
+    setNotice(`${importMode === 'replace' ? 'Replaced your library with' : 'Imported'} ${imported.length} ${imported.length === 1 ? 'deck' : 'decks'}.`)
+  }
+
+  const toggleStudyDeck = (deckId: string) => {
+    setSelectedStudyDeckIds((current) => current.includes(deckId) ? current.filter((id) => id !== deckId) : [...current, deckId])
   }
 
   const selectNav = (label: string) => {
@@ -324,8 +411,22 @@ function App() {
     setIsStudying(false)
   }
 
+  if (!dataReady) {
+    return (
+      <main className="storage-error-screen">
+        <div className="storage-message" role={storageError ? 'alert' : 'status'}>
+          <div className="eyebrow">YOUR PRIVATE STUDY SPACE</div>
+          <h1>{storageError ? 'Could not open your library.' : 'Opening your library…'}</h1>
+          <p>{storageError || 'Loading your decks from this device.'}</p>
+          {storageError && <button className="primary-button" onClick={() => window.location.reload()}>Try again</button>}
+        </div>
+      </main>
+    )
+  }
+
   return (
     <div className="app-shell">
+      {storageError && <div className="storage-error" role="alert">{storageError}</div>}
       <aside className="sidebar">
         <a className="brand" href="#" onClick={() => selectNav('Overview')} aria-label="Nihongo home">
           <span className="brand-mark"><span>日</span></span>
@@ -336,7 +437,7 @@ function App() {
           {[
             ['Overview', 'home'], ['Flashcards', 'cards'], ['My decks', 'layers'], ['Progress', 'chart'],
           ].map(([label, icon]) => (
-            <button key={label} aria-label={label} title={label} className={`nav-item ${activeNav === label ? 'active' : ''}`} onClick={() => label === 'Flashcards' ? openStudy() : selectNav(label)}>
+            <button key={label} aria-label={label} title={label} className={`nav-item ${activeNav === label ? 'active' : ''}`} onClick={() => selectNav(label)}>
               <Icon name={icon} size={19} /><span>{label}</span>
               {label === 'Flashcards' && <span className="nav-count">{dueCount}</span>}
             </button>
@@ -375,7 +476,7 @@ function App() {
           {isStudying && currentCard ? (
             <section className="study-page">
               <button className="back-link" onClick={() => setIsStudying(false)}><Icon name="back" size={17} /> Back to overview</button>
-              <div className="study-heading"><div><div className="eyebrow">STUDY SESSION · {selectedDeck?.name.toUpperCase()}</div><h1>Time to remember<span className="accent-dot">.</span></h1><p>Take a breath, think of the answer, then flip when you’re ready.</p></div><button className="shuffle-button" onClick={() => { setStudyQueue((queue) => [...queue].sort(() => Math.random() - 0.5)); setCardIndex(0); setIsFlipped(false) }}><Icon name="shuffle" size={17} /> Shuffle</button></div>
+              <div className="study-heading"><div><div className="eyebrow">STUDY SESSION · {selectedStudyDecks.length > 1 ? `MIXED REVIEW · ${selectedStudyDecks.length} DECKS` : currentDeck?.name.toUpperCase()}</div><h1>Time to remember<span className="accent-dot">.</span></h1><p>Take a breath, think of the answer, then flip when you’re ready.</p></div><button className="shuffle-button" onClick={() => { setStudyQueue((queue) => [...queue].sort(() => Math.random() - 0.5)); setCardIndex(0); setIsFlipped(false) }}><Icon name="shuffle" size={17} /> Shuffle</button></div>
               <div className="study-progress"><div className="progress-track"><span style={{ width: `${((cardIndex + 1) / studyQueue.length) * 100}%` }} /></div><span>{cardIndex + 1} <span className="muted">/ {studyQueue.length}</span></span></div>
               <button className={`flashcard ${isFlipped ? 'flipped' : ''}`} onClick={() => setIsFlipped((flipped) => !flipped)} aria-label={isFlipped ? 'Show prompt side' : 'Reveal the answer'}>
                 {!isFlipped ? <div className="card-face">
@@ -408,7 +509,7 @@ function App() {
           ) : activeNav === 'My decks' ? (
             <section className="decks-page">
               <div className="page-heading-row"><div><div className="eyebrow">YOUR PERSONAL LIBRARY</div><h1>My decks<span className="accent-dot">.</span></h1><p>Build a collection that makes learning feel like yours.</p></div><button className="primary-button" onClick={() => setShowDeckForm(true)}><Icon name="plus" size={18} /> Create a deck</button></div>
-              <div className="deck-toolbar"><span>{data.decks.length} decks · {allCards.length} cards</span><div><button className="outline-button" onClick={exportDecks}><Icon name="download" size={16} /> Export JSON</button><button className="outline-button" onClick={() => importRef.current?.click()}><Icon name="upload" size={16} /> Import</button><input ref={importRef} className="visually-hidden" type="file" accept="application/json,.json" onChange={importDecks} /></div></div>
+              <div className="deck-toolbar"><span>{data.decks.length} decks · {allCards.length} cards</span><div><button className="outline-button" onClick={() => { setExportSelectedIds(data.decks.map((deck) => deck.id)); setShowExportModal(true) }}><Icon name="download" size={16} /> Export JSON</button><button className="outline-button" onClick={() => importRef.current?.click()}><Icon name="upload" size={16} /> Import file</button><button className="outline-button" onClick={importProjectDecks}>Project starter</button><input ref={importRef} className="visually-hidden" type="file" accept="application/json,.json" onChange={importDecks} /></div></div>
               <div className="deck-grid">{data.decks.map((deck) => <DeckCard key={deck.id} deck={deck} onStudy={() => openStudy(deck)} onSelect={() => setSelectedDeckId(deck.id)} selected={deck.id === selectedDeckId} />)}</div>
               {selectedDeck && <div className="selected-deck-panel"><div className="panel-title-row"><div><div className="eyebrow">SELECTED DECK</div><h2>{selectedDeck.name}</h2><p>{selectedDeck.description}</p></div><button className="outline-button" onClick={() => setShowCardForm(true)}><Icon name="plus" size={16} /> Add a card</button></div><CardList deck={selectedDeck} /></div>}
             </section>
@@ -419,7 +520,11 @@ function App() {
               <div className="progress-feature"><div className="progress-ring" style={{ '--ring': `${averageMastery}%` } as React.CSSProperties}><span>{averageMastery}<small>%</small></span></div><div><div className="eyebrow">YOUR MOMENTUM</div><h2>Steady progress, one day at a time.</h2><p>Cards you review regularly become easier to remember. Keep your sessions short and consistent.</p></div></div>
             </section>
           ) : activeNav === 'Flashcards' ? (
-            <section className="decks-page"><div className="eyebrow">PICK UP WHERE YOU LEFT OFF</div><h1>Ready when you are<span className="accent-dot">.</span></h1><p className="page-intro">Choose a deck and take a few minutes to practice.</p><div className="deck-grid">{data.decks.map((deck) => <DeckCard key={deck.id} deck={deck} onStudy={() => openStudy(deck)} onSelect={() => setSelectedDeckId(deck.id)} selected={deck.id === selectedDeckId} />)}</div></section>
+            <section className="decks-page">
+              <div className="page-heading-row"><div><div className="eyebrow">ACTIVE RECALL · MIXED PRACTICE</div><h1>Choose your decks<span className="accent-dot">.</span></h1><p>Select one or mix topics to practice switching between them.</p></div><button className="primary-button" disabled={!selectedStudyDecks.some((deck) => deck.cards.length > 0)} onClick={() => startStudyWithDecks(selectedStudyDeckIds)}><Icon name="cards" size={17} /> Study selected · {selectedDueCount} due</button></div>
+              <div className="study-deck-list">{data.decks.map((deck) => <label key={deck.id} className={`study-deck-option ${selectedStudyDeckIds.includes(deck.id) ? 'checked' : ''}`}><input type="checkbox" checked={selectedStudyDeckIds.includes(deck.id)} onChange={() => toggleStudyDeck(deck.id)} /><span className={`deck-row-art ${deck.color}`}>{deck.color === 'coral' ? 'あ' : deck.color === 'lavender' ? 'い' : 'う'}</span><span className="study-deck-info"><strong>{deck.name}</strong><small>{deck.description}</small></span><span className="study-deck-count">{deck.cards.length} cards · {deck.cards.filter((card) => card.dueAt <= now).length} due</span></label>)}</div>
+              <button className="text-link select-all-decks" onClick={() => setSelectedStudyDeckIds(selectedStudyDeckIds.length === data.decks.length ? [] : data.decks.map((deck) => deck.id))}>{selectedStudyDeckIds.length === data.decks.length ? 'Clear selection' : 'Select all decks'}</button>
+            </section>
           ) : (
             <>
               <section className="welcome-row">
@@ -442,10 +547,22 @@ function App() {
           )}
         </div>
       </main>
-      <nav className="mobile-nav" aria-label="Mobile navigation">{[['Overview','home'],['Flashcards','cards'],['My decks','layers'],['Progress','chart']].map(([label, icon]) => <button key={label} className={activeNav === label ? 'active' : ''} onClick={() => label === 'Flashcards' ? openStudy() : selectNav(label)}><Icon name={icon} size={20} /><span>{label === 'Overview' ? 'Home' : label === 'My decks' ? 'Decks' : label}</span></button>)}</nav>
+      <nav className="mobile-nav" aria-label="Mobile navigation">{[['Overview','home'],['Flashcards','cards'],['My decks','layers'],['Progress','chart']].map(([label, icon]) => <button key={label} className={activeNav === label ? 'active' : ''} onClick={() => selectNav(label)}><Icon name={icon} size={20} /><span>{label === 'Overview' ? 'Home' : label === 'My decks' ? 'Decks' : label}</span></button>)}</nav>
 
       {showDeckForm && <Modal title="Create a deck" subtitle="A little collection of words that matter to you." onClose={() => setShowDeckForm(false)}><form className="modal-form" onSubmit={createDeck}><label>Deck name<input name="name" required maxLength={40} placeholder="e.g. At the coffee shop" autoFocus /></label><label>A short description<input name="description" maxLength={90} placeholder="What are you learning?" /></label><div className="modal-actions"><button type="button" className="outline-button" onClick={() => setShowDeckForm(false)}>Cancel</button><button type="submit" className="primary-button"><Icon name="plus" size={17} /> Create deck</button></div></form></Modal>}
       {showCardForm && selectedDeck && <Modal title="Add a flashcard" subtitle={`Add a word to ${selectedDeck.name}.`} onClose={() => setShowCardForm(false)}><form className="modal-form card-form" onSubmit={createCard}><div className="form-pair"><label>English meaning<input name="english" required placeholder="e.g. To drink" /></label><label>Spanish meaning<input name="spanish" placeholder="e.g. Beber" /></label></div><div className="form-pair"><label>Hiragana / Katakana<input name="kana" required placeholder="のむ" /></label><label>Kanji <span className="optional">(optional)</span><input name="kanji" placeholder="飲む" /></label></div><div className="form-pair"><label>Reading <span className="optional">(optional)</span><input name="reading" placeholder="nomu" /></label><label>Example <span className="optional">(Japanese)</span><input name="example" placeholder="水を飲みます。" /></label></div><label>Example translation <span className="optional">(optional)</span><input name="exampleTranslation" placeholder="Bebo agua." /></label><div className="modal-actions"><button type="button" className="outline-button" onClick={() => setShowCardForm(false)}>Cancel</button><button type="submit" className="primary-button"><Icon name="plus" size={17} /> Add card</button></div></form></Modal>}
+      {showExportModal && <Modal title="Export your decks" subtitle="Choose which decks to back up or move to another device." onClose={() => setShowExportModal(false)}>
+        <div className="deck-selection-toolbar"><label className="select-all-option"><input type="checkbox" checked={data.decks.length > 0 && exportSelectedIds.length === data.decks.length} onChange={() => setExportSelectedIds(exportSelectedIds.length === data.decks.length ? [] : data.decks.map((deck) => deck.id))} />Select all decks</label><span>{exportSelectedIds.length} selected</span></div>
+        <div className="deck-choice-list">{data.decks.map((deck) => <DeckChoice key={deck.id} deck={deck} checked={exportSelectedIds.includes(deck.id)} onChange={() => setExportSelectedIds((ids) => ids.includes(deck.id) ? ids.filter((id) => id !== deck.id) : [...ids, deck.id])} />)}</div>
+        <div className="modal-actions"><button className="outline-button" onClick={() => setShowExportModal(false)}>Cancel</button><button className="primary-button" disabled={exportSelectedIds.length === 0} onClick={exportDecks}><Icon name="download" size={16} /> Export selected</button></div>
+      </Modal>}
+      {showImportModal && <Modal title="Import decks" subtitle={`${importPreview.length} ${importPreview.length === 1 ? 'deck' : 'decks'} found. Choose which ones to add.`} onClose={() => setShowImportModal(false)}>
+        <div className="deck-selection-toolbar"><label className="select-all-option"><input type="checkbox" checked={importPreview.length > 0 && importSelectedIds.length === importPreview.length} onChange={() => setImportSelectedIds(importSelectedIds.length === importPreview.length ? [] : importPreview.map((deck) => deck.id))} />Select all decks</label><span>{importSelectedIds.length} selected</span></div>
+        <div className="deck-choice-list">{importPreview.map((deck, index) => <DeckChoice key={`${deck.id}-${index}`} deck={deck} checked={importSelectedIds.includes(deck.id)} onChange={() => setImportSelectedIds((ids) => ids.includes(deck.id) ? ids.filter((id) => id !== deck.id) : [...ids, deck.id])} />)}</div>
+        <fieldset className="import-mode-options"><legend>How should these decks be added?</legend><label><input type="radio" name="import-mode" checked={importMode === 'merge'} onChange={() => { setImportMode('merge'); setConfirmReplace(false) }} /><span><strong>Add to my library</strong><small>Keep your decks and add the selected ones.</small></span></label><label><input type="radio" name="import-mode" checked={importMode === 'replace'} onChange={() => { setImportMode('replace'); setConfirmReplace(false) }} /><span><strong>Replace my entire library</strong><small>Use this when restoring a full backup on another device.</small></span></label></fieldset>
+        {importMode === 'replace' && <div className="replace-warning"><strong>This will delete everything currently in this library.</strong><span>All local decks and study history will be replaced by only the decks selected above. This cannot be undone. Export a backup first if you may need your current data.</span><label><input type="checkbox" checked={confirmReplace} onChange={(event) => setConfirmReplace(event.target.checked)} />I understand and want to replace this library.</label></div>}
+        <div className="modal-actions"><button className="outline-button" onClick={() => setShowImportModal(false)}>Cancel</button><button className={`primary-button ${importMode === 'replace' ? 'danger-button' : ''}`} disabled={importSelectedIds.length === 0 || (importMode === 'replace' && !confirmReplace)} onClick={applyImport}>{importMode === 'replace' ? 'Replace entire library' : 'Import selected'}</button></div>
+      </Modal>}
       {notice && <div className="toast" role="status"><span className="toast-check"><Icon name="check" size={16} /></span>{notice}<button onClick={() => setNotice('')} aria-label="Dismiss message"><Icon name="close" size={16} /></button></div>}
     </div>
   )
@@ -457,6 +574,10 @@ function Metric({ label, value, detail, icon, progress }: { label: string; value
 
 function DeckCard({ deck, onStudy, onSelect, selected }: { deck: Deck; onStudy: () => void; onSelect: () => void; selected: boolean }) {
   return <article className={`deck-card ${selected ? 'selected' : ''}`}><button className={`deck-card-art ${deck.color}`} onClick={onSelect} aria-label={`Select ${deck.name}`}><span className="deck-card-jp">{deck.color === 'coral' ? 'ことば' : deck.color === 'lavender' ? 'あいう' : '会話'}</span><span className="deck-card-mark">✳</span></button><div className="deck-card-content"><div className="deck-card-title"><h3>{deck.name}</h3><span>{deck.cards.length} cards</span></div><p>{deck.description}</p><button className="deck-card-study" onClick={onStudy}>Study deck <Icon name="arrow" size={15} /></button></div></article>
+}
+
+function DeckChoice({ deck, checked, onChange }: { deck: Deck; checked: boolean; onChange: () => void }) {
+  return <label className="deck-choice-row"><input type="checkbox" checked={checked} onChange={onChange} /><span className={`deck-dot ${deck.color}`} /><span className="deck-choice-info"><strong>{deck.name}</strong><small>{deck.cards.length} cards</small></span></label>
 }
 
 function DeckRow({ deck, onClick }: { deck: Deck; onClick: () => void }) {

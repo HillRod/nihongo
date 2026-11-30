@@ -12,11 +12,14 @@ npm run dev
 ## Flashcards and decks
 
 - Create decks and add cards with English and Spanish meanings, hiragana/katakana, kanji, a reading, and an example sentence.
-- Review by recalling the Japanese before revealing the answer, then rate it Again, Hard, Good, or Easy to schedule the next review.
-- Decks and daily review counts are saved in this browser using local storage. No account or server is required.
-- Use **My decks → Export JSON** to back up all decks, or **Import** to add decks from a Nihongo JSON export.
+- Review by recalling the Japanese before revealing the answer, then rate it Again, Hard, Good, or Easy to schedule the next review. Select multiple decks for a shuffled, interleaved session.
+- Decks and review progress are saved in this browser's IndexedDB database. No account or server is required. Existing data in the earlier local-storage format is migrated automatically.
+- In **My decks**, export selected decks or the whole library. Import a JSON file or the project starter pack, choose which decks to add, or explicitly replace the entire local library after confirming the destructive action.
+- Exported cards include their review schedules, so they can be moved to another device with a file or cloud drive. IndexedDB itself is local to each browser/device.
 
-An exported file contains a `version` field and a `decks` array. Each deck contains its name, description, color, and cards. Imported files are checked for the required deck and card fields before being added.
+Deck bundles use a `version` field and a `decks` array. Each deck contains its name, description, color, and cards. Imported files are checked before the preview appears. The project starter JSON lives at `public/decks/beginner-starter.json`; replace it with a bundle you have permission to use to load your own study material.
+
+The starter pack contains original beginner vocabulary and is not copied from a textbook. The app can import user-provided lesson decks, but does not include Minna no Nihongo's copyrighted vocabulary, example sentences, or lesson content.
 
 ## Project scripts
 
