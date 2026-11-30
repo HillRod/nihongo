@@ -135,6 +135,7 @@ const iconPaths: Record<string, React.ReactNode> = {
   check: <path d="m5 12 4 4L19 6" />,
   spark: <><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" /><path d="m19 14 .9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9L19 14Z" /></>,
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></>,
+  moon: <path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z" />,
 }
 
 function Icon({ name, size = 20 }: { name: string; size?: number }) {
@@ -145,6 +146,7 @@ function App() {
   const [data, setData] = useState<AppData>(initialData)
   const [dataReady, setDataReady] = useState(false)
   const [storageError, setStorageError] = useState('')
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => localStorage.getItem('nihongo-theme') === 'dark' ? 'dark' : 'light')
   const [now, setNow] = useState(() => Date.now())
   const [activeNav, setActiveNav] = useState('Overview')
   const [selectedDeckId, setSelectedDeckId] = useState(data.decks[0]?.id ?? '')
@@ -194,6 +196,10 @@ function App() {
     })
     return () => { active = false }
   }, [data, dataReady])
+
+  useEffect(() => {
+    localStorage.setItem('nihongo-theme', theme)
+  }, [theme])
 
   const selectedDeck = data.decks.find((deck) => deck.id === selectedDeckId) ?? data.decks[0]
   const selectedStudyDecks = data.decks.filter((deck) => selectedStudyDeckIds.includes(deck.id))
@@ -425,7 +431,7 @@ function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-theme={theme}>
       {storageError && <div className="storage-error" role="alert">{storageError}</div>}
       <aside className="sidebar">
         <a className="brand" href="#" onClick={() => selectNav('Overview')} aria-label="Nihongo home">
@@ -469,7 +475,7 @@ function App() {
       <main className="main-content">
         <header className="topbar">
           <div className="breadcrumb"><span>My learning</span><Icon name="chevron" size={15} /><strong>{isStudying ? 'Study session' : activeNav}</strong></div>
-          <div className="topbar-actions"><div className="streak-pill"><span>✦</span> {streakCount ? `${streakCount} day streak` : 'Start a streak'}</div><button className="icon-button notification-button" aria-label="Study reminder" onClick={() => setNotice('You’re all caught up on reminders. Keep your streak going!')}><span className="notification-dot" />♧</button></div>
+          <div className="topbar-actions"><div className="streak-pill"><span>✦</span> {streakCount ? `${streakCount} day streak` : 'Start a streak'}</div><button className="icon-button theme-toggle" aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`} aria-pressed={theme === 'dark'} title={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`} onClick={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}><Icon name={theme === 'light' ? 'moon' : 'sun'} size={18} /></button><button className="icon-button notification-button" aria-label="Study reminder" onClick={() => setNotice('You’re all caught up on reminders. Keep your streak going!')}><span className="notification-dot" />♧</button></div>
         </header>
 
         <div className="page-content">
