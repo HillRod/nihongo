@@ -5,6 +5,38 @@ import './App.css'
 
 const today = () => new Date().toISOString().slice(0, 10)
 const createId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+const DECKS_PER_PAGE = 3
+const CARDS_PER_PAGE = 10
+type FuriganaMode = 'above' | 'below' | 'hidden'
+const deckColors = [
+  { value: 'coral', label: 'Coral' },
+  { value: 'lavender', label: 'Lavender' },
+  { value: 'mint', label: 'Mint' },
+  { value: 'blue', label: 'Blue' },
+  { value: 'teal', label: 'Teal' },
+  { value: 'purple', label: 'Purple' },
+  { value: 'orange', label: 'Orange' },
+  { value: 'red', label: 'Red' },
+  { value: 'green', label: 'Green' },
+  { value: 'pink', label: 'Pink' },
+  { value: 'yellow', label: 'Yellow' },
+  { value: 'slate', label: 'Slate' },
+] as const
+
+function FuriganaText({ text, mode = 'above' }: { text: string; mode?: FuriganaMode }) {
+  const parts: React.ReactNode[] = []
+  const pattern = /([\p{Script=Han}]+)\[([^\]]+)\]/gu
+  let lastIndex = 0
+  let match = pattern.exec(text)
+  while (match) {
+    if (match.index > lastIndex) parts.push(text.slice(lastIndex, match.index))
+    parts.push(<ruby key={match.index}>{match[1]}<rt>{match[2]}</rt></ruby>)
+    lastIndex = pattern.lastIndex
+    match = pattern.exec(text)
+  }
+  if (lastIndex < text.length) parts.push(text.slice(lastIndex))
+  return <span className={`furigana-text furigana-${mode}`}>{parts.length ? parts : text}</span>
+}
 
 const makeCard = (
   english: string,
@@ -36,8 +68,8 @@ const initialData: AppData = {
       description: 'Everyday words to get you talking',
       color: 'coral',
       cards: [
-        makeCard('To eat', 'Comer', 'たべる', '食べる', 'taberu', 'すしを食べます。', 'Como sushi.'),
-        makeCard('Water', 'Agua', 'みず', '水', 'mizu', '水をください。', 'Agua, por favor.'),
+        makeCard('To eat', 'Comer', 'たべる', '食[た]べる', 'taberu', 'すしを食[た]べます。', 'Como sushi.'),
+        makeCard('Water', 'Agua', 'みず', '水[みず]', 'mizu', '水[みず]をください。', 'Agua, por favor.'),
         makeCard('Thank you', 'Gracias', 'ありがとう', '', 'arigatō', 'ありがとうございます。', 'Muchas gracias.'),
         makeCard('Friend', 'Amigo / amiga', 'ともだち', '友達', 'tomodachi', '友達と話します。', 'Hablo con un amigo.'),
         makeCard('To go', 'Ir', 'いく', '行く', 'iku', '学校に行きます。', 'Voy a la escuela.'),
@@ -130,6 +162,8 @@ const iconPaths: Record<string, React.ReactNode> = {
   back: <><path d="m15 18-6-6 6-6" /><path d="M9 12h11" /></>,
   shuffle: <><path d="m18 14 4 4-4 4M18 2l4 4-4 4M2 18h2.5a5 5 0 0 0 4-2l7-10a5 5 0 0 1 4-2H22M2 6h2.5a5 5 0 0 1 4 2l1 1M14 15l1.5 2a5 5 0 0 0 4 2H22" /></>,
   close: <><path d="m18 6-12 12M6 6l12 12" /></>,
+  edit: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" /></>,
+  trash: <><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 4v6m4-6v6" /></>,
   upload: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" /></>,
   download: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /></>,
   check: <path d="m5 12 4 4L19 6" />,
@@ -147,16 +181,24 @@ function App() {
   const [dataReady, setDataReady] = useState(false)
   const [storageError, setStorageError] = useState('')
   const [theme, setTheme] = useState<'light' | 'dark'>(() => localStorage.getItem('nihongo-theme') === 'dark' ? 'dark' : 'light')
+  const [furiganaMode, setFuriganaMode] = useState<FuriganaMode>(() => {
+    const savedMode = localStorage.getItem('nihongo-furigana-mode')
+    return savedMode === 'below' || savedMode === 'hidden' ? savedMode : 'above'
+  })
   const [now, setNow] = useState(() => Date.now())
   const [activeNav, setActiveNav] = useState('Overview')
   const [selectedDeckId, setSelectedDeckId] = useState(data.decks[0]?.id ?? '')
   const [selectedStudyDeckIds, setSelectedStudyDeckIds] = useState<string[]>(initialData.decks[0] ? [initialData.decks[0].id] : [])
+  const [deckPage, setDeckPage] = useState(0)
+  const [cardPage, setCardPage] = useState(0)
   const [isStudying, setIsStudying] = useState(false)
   const [isFlipped, setIsFlipped] = useState(false)
   const [cardIndex, setCardIndex] = useState(0)
   const [studyQueue, setStudyQueue] = useState<StudyCardRef[]>([])
   const [showDeckForm, setShowDeckForm] = useState(false)
   const [showCardForm, setShowCardForm] = useState(false)
+  const [cardBeingEdited, setCardBeingEdited] = useState<Flashcard | null>(null)
+  const [cardPendingDelete, setCardPendingDelete] = useState<Flashcard | null>(null)
   const [showExportModal, setShowExportModal] = useState(false)
   const [showImportModal, setShowImportModal] = useState(false)
   const [exportSelectedIds, setExportSelectedIds] = useState<string[]>([])
@@ -166,6 +208,8 @@ function App() {
   const [confirmReplace, setConfirmReplace] = useState(false)
   const [notice, setNotice] = useState('')
   const importRef = useRef<HTMLInputElement>(null)
+  const deckCarouselRef = useRef<HTMLDivElement>(null)
+  const deckCarouselScrollTimer = useRef<number | null>(null)
 
   useEffect(() => {
     let active = true
@@ -201,7 +245,21 @@ function App() {
     localStorage.setItem('nihongo-theme', theme)
   }, [theme])
 
+  useEffect(() => {
+    localStorage.setItem('nihongo-furigana-mode', furiganaMode)
+  }, [furiganaMode])
+
+  useEffect(() => () => {
+    if (deckCarouselScrollTimer.current !== null) window.clearTimeout(deckCarouselScrollTimer.current)
+  }, [])
+
   const selectedDeck = data.decks.find((deck) => deck.id === selectedDeckId) ?? data.decks[0]
+  const selectedDeckIndex = selectedDeck ? data.decks.findIndex((deck) => deck.id === selectedDeck.id) : -1
+  const deckPageCount = Math.ceil(data.decks.length / DECKS_PER_PAGE)
+  const currentDeckPage = Math.min(deckPage, Math.max(0, deckPageCount - 1))
+  const visibleDecks = data.decks.slice(currentDeckPage * DECKS_PER_PAGE, (currentDeckPage + 1) * DECKS_PER_PAGE)
+  const cardPageCount = selectedDeck ? Math.ceil(selectedDeck.cards.length / CARDS_PER_PAGE) : 0
+  const currentCardPage = Math.min(cardPage, Math.max(0, cardPageCount - 1))
   const selectedStudyDecks = data.decks.filter((deck) => selectedStudyDeckIds.includes(deck.id))
   const allCards = data.decks.flatMap((deck) => deck.cards.map((card) => ({ ...card, deckId: deck.id })))
   const dueCount = allCards.filter((card) => card.dueAt <= now).length
@@ -241,13 +299,58 @@ function App() {
     return Math.round(allCards.reduce((sum, card) => sum + Math.min(card.repetitions * 12, 100), 0) / allCards.length)
   }, [allCards])
 
+  useEffect(() => {
+    const scrollToSelectedDeck = () => {
+      const carousel = deckCarouselRef.current
+      if (!carousel || !selectedDeckId || !window.matchMedia('(max-width: 600px)').matches) return
+      const card = Array.from(carousel.querySelectorAll<HTMLElement>('[data-deck-id]'))
+        .find((item) => item.dataset.deckId === selectedDeckId)
+      if (!card) return
+      const cardBounds = card.getBoundingClientRect()
+      const carouselBounds = carousel.getBoundingClientRect()
+      const offset = cardBounds.left + cardBounds.width / 2 - (carouselBounds.left + carousel.clientWidth / 2)
+      if (Math.abs(offset) > 5) carousel.scrollBy({ left: offset, behavior: 'smooth' })
+    }
+    scrollToSelectedDeck()
+    window.addEventListener('resize', scrollToSelectedDeck)
+    return () => window.removeEventListener('resize', scrollToSelectedDeck)
+  }, [selectedDeckId, activeNav, data.decks.length])
+
+  const selectLibraryDeck = (deck: Deck) => {
+    const index = data.decks.findIndex((item) => item.id === deck.id)
+    setSelectedDeckId(deck.id)
+    setCardPage(0)
+    if (index >= 0) setDeckPage(Math.floor(index / DECKS_PER_PAGE))
+  }
+
+  const handleDeckCarouselScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    if (deckCarouselScrollTimer.current !== null) window.clearTimeout(deckCarouselScrollTimer.current)
+    const carousel = event.currentTarget
+    deckCarouselScrollTimer.current = window.setTimeout(() => {
+      const center = carousel.getBoundingClientRect().left + carousel.clientWidth / 2
+      const nearestCard = Array.from(carousel.querySelectorAll<HTMLElement>('[data-deck-id]'))
+        .reduce<HTMLElement | null>((nearest, card) => {
+          if (!nearest) return card
+          const nearestCenter = nearest.getBoundingClientRect().left + nearest.clientWidth / 2
+          const cardCenter = card.getBoundingClientRect().left + card.clientWidth / 2
+          return Math.abs(cardCenter - center) < Math.abs(nearestCenter - center) ? card : nearest
+        }, null)
+      const deckId = nearestCard?.dataset.deckId
+      if (!deckId) return
+      const index = data.decks.findIndex((deck) => deck.id === deckId)
+      setSelectedDeckId(deckId)
+      setCardPage(0)
+      if (index >= 0) setDeckPage(Math.floor(index / DECKS_PER_PAGE))
+    }, 100)
+  }
+
   const openStudy = (deck?: Deck) => {
     const target = deck ?? selectedDeck
     if (!target) {
       setNotice('Create or import a deck before starting a study session.')
       return
     }
-    setSelectedDeckId(target.id)
+    selectLibraryDeck(target)
     startStudyWithDecks([target.id])
   }
 
@@ -261,7 +364,7 @@ function App() {
     const dueCards = cards.filter((card) => card.dueAt <= Date.now())
     const queue = (dueCards.length ? dueCards : cards).map(({ deckId, cardId }) => ({ deckId, cardId })).sort(() => Math.random() - 0.5)
     setSelectedStudyDeckIds(decks.map((deck) => deck.id))
-    if (decks.length === 1) setSelectedDeckId(decks[0].id)
+    if (decks.length === 1) selectLibraryDeck(decks[0])
     setStudyQueue(queue)
     setCardIndex(0)
     setIsFlipped(false)
@@ -308,31 +411,78 @@ function App() {
       id: createId(),
       name,
       description: String(form.get('description') ?? '').trim() || 'A little more Japanese, one card at a time',
-      color: ['coral', 'lavender', 'mint'][data.decks.length % 3],
+      color: String(form.get('color') ?? 'purple'),
       cards: [],
     }
     setData((current) => ({ ...current, decks: [...current.decks, deck] }))
     setSelectedDeckId(deck.id)
+    setDeckPage(Math.floor(data.decks.length / DECKS_PER_PAGE))
+    setCardPage(0)
     setShowDeckForm(false)
     setActiveNav('My decks')
   }
 
-  const createCard = (event: React.FormEvent<HTMLFormElement>) => {
+  const openNewCardForm = () => {
+    setCardBeingEdited(null)
+    setShowCardForm(true)
+  }
+
+  const openCardEditor = (card: Flashcard) => {
+    setCardBeingEdited(card)
+    setShowCardForm(true)
+  }
+
+  const saveCard = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!selectedDeck) return
     const form = new FormData(event.currentTarget)
-    const card = makeCard(
-      String(form.get('english') ?? '').trim(),
-      String(form.get('spanish') ?? '').trim(),
-      String(form.get('kana') ?? '').trim(),
-      String(form.get('kanji') ?? '').trim(),
-      String(form.get('reading') ?? '').trim(),
-      String(form.get('example') ?? '').trim(),
-      String(form.get('exampleTranslation') ?? '').trim(),
+    const details = {
+      english: String(form.get('english') ?? '').trim(),
+      spanish: String(form.get('spanish') ?? '').trim(),
+      kana: String(form.get('kana') ?? '').trim(),
+      kanji: String(form.get('kanji') ?? '').trim(),
+      reading: String(form.get('reading') ?? '').trim(),
+      example: String(form.get('example') ?? '').trim(),
+      exampleTranslation: String(form.get('exampleTranslation') ?? '').trim(),
+    }
+    if (!details.english || !details.kana) return
+    const card = cardBeingEdited ? { ...cardBeingEdited, ...details } : makeCard(
+      details.english,
+      details.spanish,
+      details.kana,
+      details.kanji,
+      details.reading,
+      details.example,
+      details.exampleTranslation,
     )
-    if (!card.english || !card.kana) return
-    setData((current) => ({ ...current, decks: current.decks.map((deck) => deck.id === selectedDeck.id ? { ...deck, cards: [...deck.cards, card] } : deck) }))
+    setData((current) => ({
+      ...current,
+      decks: current.decks.map((deck) => deck.id !== selectedDeck.id ? deck : {
+        ...deck,
+        cards: cardBeingEdited
+          ? deck.cards.map((existing) => existing.id === card.id ? card : existing)
+          : [...deck.cards, card],
+      }),
+    }))
+    if (!cardBeingEdited) setCardPage(Math.floor(selectedDeck.cards.length / CARDS_PER_PAGE))
     setShowCardForm(false)
+    setCardBeingEdited(null)
+  }
+
+  const deleteCard = () => {
+    if (!selectedDeck || !cardPendingDelete) return
+    const remainingCount = selectedDeck.cards.length - 1
+    const lastPage = Math.max(0, Math.ceil(remainingCount / CARDS_PER_PAGE) - 1)
+    setData((current) => ({
+      ...current,
+      decks: current.decks.map((deck) => deck.id !== selectedDeck.id ? deck : {
+        ...deck,
+        cards: deck.cards.filter((card) => card.id !== cardPendingDelete.id),
+      }),
+    }))
+    setCardPage((page) => Math.min(page, lastPage))
+    setCardPendingDelete(null)
+    setNotice('Flashcard deleted.')
   }
 
   const exportDecks = () => {
@@ -402,6 +552,8 @@ function App() {
       ? { ...current, decks: imported, studiedToday: 0, lastStudyDate: today(), studyDates: [] }
       : { ...current, decks: [...current.decks, ...imported] })
     setSelectedDeckId(imported[0].id)
+    setDeckPage(importMode === 'replace' ? 0 : Math.floor(data.decks.length / DECKS_PER_PAGE))
+    setCardPage(0)
     setSelectedStudyDeckIds(imported.map((deck) => deck.id))
     setImportPreview([])
     setShowImportModal(false)
@@ -452,7 +604,7 @@ function App() {
         <div className="sidebar-decks-heading"><span className="sidebar-label">YOUR DECKS</span><button aria-label="Create a deck" className="tiny-add" onClick={() => setShowDeckForm(true)}><Icon name="plus" size={16} /></button></div>
         <div className="sidebar-decks">
           {data.decks.slice(0, 4).map((deck) => (
-            <button key={deck.id} className={`deck-link ${selectedDeckId === deck.id ? 'chosen' : ''}`} onClick={() => { setSelectedDeckId(deck.id); selectNav('My decks') }}>
+            <button key={deck.id} className={`deck-link ${selectedDeckId === deck.id ? 'chosen' : ''}`} onClick={() => { selectLibraryDeck(deck); selectNav('My decks') }}>
               <span className={`deck-dot ${deck.color}`} />{deck.name}<span className="deck-link-count">{deck.cards.length}</span>
             </button>
           ))}
@@ -461,14 +613,12 @@ function App() {
         <div className="sidebar-tip">
           <div className="tip-icon"><Icon name="spark" size={17} /></div>
           <p>Little by little,<br />a little becomes a lot.</p>
-          <span>— Japanese proverb</span>
         </div>
-        <button className="nav-item settings-link" onClick={() => setNotice('Your study data stays on this device. Export a backup from My decks.')}>
+        {/* <button className="nav-item settings-link" onClick={() => setNotice('Your study data stays on this device. Export a backup from My decks.')}>
           <Icon name="settings" size={19} /><span>Settings</span>
-        </button>
+        </button> */}
         <div className="profile">
-          <div className="avatar">あ</div><div><strong>Japanese learner</strong><span>すごいね！</span></div>
-          <span className="profile-menu">···</span>
+          <div className="avatar">あ</div><div><strong>Made with ❤️</strong><span>すごいね！</span></div>
         </div>
       </aside>
 
@@ -484,6 +634,16 @@ function App() {
               <button className="back-link" onClick={() => setIsStudying(false)}><Icon name="back" size={17} /> Back to overview</button>
               <div className="study-heading"><div><div className="eyebrow">STUDY SESSION · {selectedStudyDecks.length > 1 ? `MIXED REVIEW · ${selectedStudyDecks.length} DECKS` : currentDeck?.name.toUpperCase()}</div><h1>Time to remember<span className="accent-dot">.</span></h1><p>Take a breath, think of the answer, then flip when you’re ready.</p></div><button className="shuffle-button" onClick={() => { setStudyQueue((queue) => [...queue].sort(() => Math.random() - 0.5)); setCardIndex(0); setIsFlipped(false) }}><Icon name="shuffle" size={17} /> Shuffle</button></div>
               <div className="study-progress"><div className="progress-track"><span style={{ width: `${((cardIndex + 1) / studyQueue.length) * 100}%` }} /></div><span>{cardIndex + 1} <span className="muted">/ {studyQueue.length}</span></span></div>
+              <div className="furigana-controls" role="group" aria-label="Furigana display">
+                <span>Furigana</span>
+                {([
+                  ['above', 'Above'],
+                  ['below', 'Below'],
+                  ['hidden', 'Hide'],
+                ] as const).map(([mode, label]) => (
+                  <button key={mode} type="button" aria-pressed={furiganaMode === mode} className={furiganaMode === mode ? 'active' : ''} onClick={() => setFuriganaMode(mode)}>{label}</button>
+                ))}
+              </div>
               <button className={`flashcard ${isFlipped ? 'flipped' : ''}`} onClick={() => setIsFlipped((flipped) => !flipped)} aria-label={isFlipped ? 'Show prompt side' : 'Reveal the answer'}>
                 {!isFlipped ? <div className="card-face">
                   <div className="card-topline"><span className="card-tag">ESPAÑOL → 日本語</span><span className="card-number">#{String(cardIndex + 1).padStart(2, '0')}</span></div>
@@ -495,11 +655,11 @@ function App() {
                 </div> : <div className="card-face answer-face">
                   <div className="card-topline"><span className="card-tag answer-tag">YOUR ANSWER</span><span className="card-number">日本語</span></div>
                   <div className="answer-kana">{currentCard.kana}</div>
-                  {currentCard.kanji && <div className="answer-kanji">{currentCard.kanji}</div>}
+                  {currentCard.kanji && <div className="answer-kanji"><FuriganaText text={currentCard.kanji} mode={furiganaMode} /></div>}
                   {currentCard.reading && <div className="answer-reading">{currentCard.reading}</div>}
                   <div className="answer-divider" />
                   <div className="answer-meaning">{currentCard.english}{currentCard.spanish ? <span> · {currentCard.spanish}</span> : null}</div>
-                  {currentCard.example && <div className="example-box"><p>{currentCard.example}</p><span>{currentCard.exampleTranslation}</span></div>}
+                  {currentCard.example && <div className="example-box"><p><FuriganaText text={currentCard.example} mode={furiganaMode} /></p><span>{currentCard.exampleTranslation}</span></div>}
                   <div className="flip-hint answer-hint">How well did you remember?</div>
                 </div>}
               </button>
@@ -516,8 +676,21 @@ function App() {
             <section className="decks-page">
               <div className="page-heading-row"><div><div className="eyebrow">YOUR PERSONAL LIBRARY</div><h1>My decks<span className="accent-dot">.</span></h1><p>Build a collection that makes learning feel like yours.</p></div><button className="primary-button" onClick={() => setShowDeckForm(true)}><Icon name="plus" size={18} /> Create a deck</button></div>
               <div className="deck-toolbar"><span>{data.decks.length} decks · {allCards.length} cards</span><div><button className="outline-button" onClick={() => { setExportSelectedIds(data.decks.map((deck) => deck.id)); setShowExportModal(true) }}><Icon name="download" size={16} /> Export JSON</button><button className="outline-button" onClick={() => importRef.current?.click()}><Icon name="upload" size={16} /> Import file</button><button className="outline-button" onClick={importProjectDecks}>Project starter</button><input ref={importRef} className="visually-hidden" type="file" accept="application/json,.json" onChange={importDecks} /></div></div>
-              <div className="deck-grid">{data.decks.map((deck) => <DeckCard key={deck.id} deck={deck} onStudy={() => openStudy(deck)} onSelect={() => setSelectedDeckId(deck.id)} selected={deck.id === selectedDeckId} />)}</div>
-              {selectedDeck && <div className="selected-deck-panel"><div className="panel-title-row"><div><div className="eyebrow">SELECTED DECK</div><h2>{selectedDeck.name}</h2><p>{selectedDeck.description}</p></div><button className="outline-button" onClick={() => setShowCardForm(true)}><Icon name="plus" size={16} /> Add a card</button></div><CardList deck={selectedDeck} /></div>}
+              <div className="deck-grid">{visibleDecks.map((deck) => <DeckCard key={deck.id} deck={deck} onStudy={() => openStudy(deck)} onSelect={() => selectLibraryDeck(deck)} selected={deck.id === selectedDeckId} />)}</div>
+              <div className="deck-carousel" ref={deckCarouselRef} role="region" aria-label="Deck carousel" aria-roledescription="carousel" onScroll={handleDeckCarouselScroll}>
+                {data.decks.map((deck, index) => <div className="deck-carousel-slide" data-deck-id={deck.id} key={deck.id} role="group" aria-roledescription="slide" aria-label={`${deck.name}, ${index + 1} of ${data.decks.length}`}><DeckCard deck={deck} onStudy={() => openStudy(deck)} onSelect={() => selectLibraryDeck(deck)} selected={deck.id === selectedDeckId} /></div>)}
+              </div>
+              <div className="deck-carousel-controls">
+                <button className="carousel-arrow" aria-label="Previous deck" disabled={selectedDeckIndex <= 0} onClick={() => { const deck = data.decks[selectedDeckIndex - 1]; if (deck) selectLibraryDeck(deck) }}><Icon name="back" size={16} /></button>
+                <span>{selectedDeckIndex + 1} of {data.decks.length}{selectedDeck ? ` · ${selectedDeck.name}` : ''}</span>
+                <button className="carousel-arrow" aria-label="Next deck" disabled={selectedDeckIndex < 0 || selectedDeckIndex >= data.decks.length - 1} onClick={() => { const deck = data.decks[selectedDeckIndex + 1]; if (deck) selectLibraryDeck(deck) }}><Icon name="chevron" size={16} /></button>
+              </div>
+              <Pagination label="Deck" page={currentDeckPage} pageCount={deckPageCount} onChange={setDeckPage} className="deck-pagination" />
+              {selectedDeck && <div className="selected-deck-panel">
+                <div className="panel-title-row"><div><div className="eyebrow">SELECTED DECK</div><h2>{selectedDeck.name}</h2><p>{selectedDeck.description}</p></div><button className="outline-button" onClick={openNewCardForm}><Icon name="plus" size={16} /> Add a card</button></div>
+                <CardList deck={selectedDeck} page={currentCardPage} onEdit={openCardEditor} onDelete={setCardPendingDelete} />
+                <Pagination label="Card" page={currentCardPage} pageCount={cardPageCount} onChange={setCardPage} className="card-pagination" />
+              </div>}
             </section>
           ) : activeNav === 'Progress' ? (
             <section className="progress-page">
@@ -528,13 +701,13 @@ function App() {
           ) : activeNav === 'Flashcards' ? (
             <section className="decks-page">
               <div className="page-heading-row"><div><div className="eyebrow">ACTIVE RECALL · MIXED PRACTICE</div><h1>Choose your decks<span className="accent-dot">.</span></h1><p>Select one or mix topics to practice switching between them.</p></div><button className="primary-button" disabled={!selectedStudyDecks.some((deck) => deck.cards.length > 0)} onClick={() => startStudyWithDecks(selectedStudyDeckIds)}><Icon name="cards" size={17} /> Study selected · {selectedDueCount} due</button></div>
-              <div className="study-deck-list">{data.decks.map((deck) => <label key={deck.id} className={`study-deck-option ${selectedStudyDeckIds.includes(deck.id) ? 'checked' : ''}`}><input type="checkbox" checked={selectedStudyDeckIds.includes(deck.id)} onChange={() => toggleStudyDeck(deck.id)} /><span className={`deck-row-art ${deck.color}`}>{deck.color === 'coral' ? 'あ' : deck.color === 'lavender' ? 'い' : 'う'}</span><span className="study-deck-info"><strong>{deck.name}</strong><small>{deck.description}</small></span><span className="study-deck-count">{deck.cards.length} cards · {deck.cards.filter((card) => card.dueAt <= now).length} due</span></label>)}</div>
               <button className="text-link select-all-decks" onClick={() => setSelectedStudyDeckIds(selectedStudyDeckIds.length === data.decks.length ? [] : data.decks.map((deck) => deck.id))}>{selectedStudyDeckIds.length === data.decks.length ? 'Clear selection' : 'Select all decks'}</button>
+              <div className="study-deck-list">{data.decks.map((deck) => <label key={deck.id} className={`study-deck-option ${selectedStudyDeckIds.includes(deck.id) ? 'checked' : ''}`}><input type="checkbox" checked={selectedStudyDeckIds.includes(deck.id)} onChange={() => toggleStudyDeck(deck.id)} /><span className={`deck-row-art ${deck.color}`}>{deck.color === 'coral' ? 'あ' : deck.color === 'lavender' ? 'い' : 'う'}</span><span className="study-deck-info"><strong>{deck.name}</strong><small>{deck.description}</small></span><span className="study-deck-count">{deck.cards.length} cards · {deck.cards.filter((card) => card.dueAt <= now).length} due</span></label>)}</div>
             </section>
           ) : (
             <>
               <section className="welcome-row">
-                <div><div className="eyebrow"><span className="eyebrow-spark">✳</span> {todayLabel.toUpperCase()}</div><h1>おかえりなさい<span className="accent-dot">.</span></h1><p className="welcome-subtitle">A little practice today goes a long way.</p></div>
+                <div><div className="eyebrow"><span className="eyebrow-spark"></span> {todayLabel.toUpperCase()}</div><h1>おかえりなさい<span className="accent-dot">.</span></h1><p className="welcome-subtitle">A little practice today goes a long way.</p></div>
                 <div className="streak-card"><div className="streak-flower">✿</div><div><strong>{streakCount} {streakCount === 1 ? 'day' : 'days'}</strong><span>{streakCount ? 'your learning streak' : 'your first streak starts today'}</span></div><div className="streak-days">{weekDays.map((day) => <span key={day.key} className={studyDateSet.has(day.key) ? 'done' : ''}>{day.label}</span>)}</div></div>
               </section>
               <section className="daily-card">
@@ -555,8 +728,20 @@ function App() {
       </main>
       <nav className="mobile-nav" aria-label="Mobile navigation">{[['Overview','home'],['Flashcards','cards'],['My decks','layers'],['Progress','chart']].map(([label, icon]) => <button key={label} className={activeNav === label ? 'active' : ''} onClick={() => selectNav(label)}><Icon name={icon} size={20} /><span>{label === 'Overview' ? 'Home' : label === 'My decks' ? 'Decks' : label}</span></button>)}</nav>
 
-      {showDeckForm && <Modal title="Create a deck" subtitle="A little collection of words that matter to you." onClose={() => setShowDeckForm(false)}><form className="modal-form" onSubmit={createDeck}><label>Deck name<input name="name" required maxLength={40} placeholder="e.g. At the coffee shop" autoFocus /></label><label>A short description<input name="description" maxLength={90} placeholder="What are you learning?" /></label><div className="modal-actions"><button type="button" className="outline-button" onClick={() => setShowDeckForm(false)}>Cancel</button><button type="submit" className="primary-button"><Icon name="plus" size={17} /> Create deck</button></div></form></Modal>}
-      {showCardForm && selectedDeck && <Modal title="Add a flashcard" subtitle={`Add a word to ${selectedDeck.name}.`} onClose={() => setShowCardForm(false)}><form className="modal-form card-form" onSubmit={createCard}><div className="form-pair"><label>English meaning<input name="english" required placeholder="e.g. To drink" /></label><label>Spanish meaning<input name="spanish" placeholder="e.g. Beber" /></label></div><div className="form-pair"><label>Hiragana / Katakana<input name="kana" required placeholder="のむ" /></label><label>Kanji <span className="optional">(optional)</span><input name="kanji" placeholder="飲む" /></label></div><div className="form-pair"><label>Reading <span className="optional">(optional)</span><input name="reading" placeholder="nomu" /></label><label>Example <span className="optional">(Japanese)</span><input name="example" placeholder="水を飲みます。" /></label></div><label>Example translation <span className="optional">(optional)</span><input name="exampleTranslation" placeholder="Bebo agua." /></label><div className="modal-actions"><button type="button" className="outline-button" onClick={() => setShowCardForm(false)}>Cancel</button><button type="submit" className="primary-button"><Icon name="plus" size={17} /> Add card</button></div></form></Modal>}
+      {showDeckForm && <Modal title="Create a deck" subtitle="A little collection of words that matter to you." onClose={() => setShowDeckForm(false)}><form className="modal-form" onSubmit={createDeck}><label>Deck name<input name="name" required maxLength={40} placeholder="e.g. At the coffee shop" autoFocus /></label><label>A short description<input name="description" maxLength={90} placeholder="What are you learning?" /></label><fieldset className="deck-color-picker"><legend>Deck color</legend><div className="deck-color-options">{deckColors.map(({ value, label }) => <label key={value}><input type="radio" name="color" value={value} defaultChecked={value === 'purple'} /><span className={`deck-color-swatch ${value}`} aria-hidden="true" /><span>{label}</span></label>)}</div></fieldset><div className="modal-actions"><button type="button" className="outline-button" onClick={() => setShowDeckForm(false)}>Cancel</button><button type="submit" className="primary-button"><Icon name="plus" size={17} /> Create deck</button></div></form></Modal>}
+      {showCardForm && selectedDeck && <Modal title={cardBeingEdited ? 'Edit flashcard' : 'Add a flashcard'} subtitle={`${cardBeingEdited ? 'Update' : 'Add'} a word in ${selectedDeck.name}. Use 漢字[かな] to add furigana, e.g. 食[た]べる.`} onClose={() => { setShowCardForm(false); setCardBeingEdited(null) }}>
+        <form key={cardBeingEdited?.id ?? 'new-card'} className="modal-form card-form" onSubmit={saveCard}>
+          <div className="form-pair"><label>English meaning<input name="english" required placeholder="e.g. To drink" defaultValue={cardBeingEdited?.english ?? ''} /></label><label>Spanish meaning<input name="spanish" placeholder="e.g. Beber" defaultValue={cardBeingEdited?.spanish ?? ''} /></label></div>
+          <div className="form-pair"><label>Hiragana / Katakana<input name="kana" required placeholder="のむ" defaultValue={cardBeingEdited?.kana ?? ''} /></label><label>Kanji <span className="optional">(optional)</span><input name="kanji" placeholder="飲[の]む" defaultValue={cardBeingEdited?.kanji ?? ''} /></label></div>
+          <div className="form-pair"><label>Reading <span className="optional">(optional)</span><input name="reading" placeholder="nomu" defaultValue={cardBeingEdited?.reading ?? ''} /></label><label>Example <span className="optional">(Japanese)</span><input name="example" placeholder="水[みず]を飲[の]みます。" defaultValue={cardBeingEdited?.example ?? ''} /></label></div>
+          <label>Example translation <span className="optional">(optional)</span><input name="exampleTranslation" placeholder="Bebo agua." defaultValue={cardBeingEdited?.exampleTranslation ?? ''} /></label>
+          <div className="modal-actions"><button type="button" className="outline-button" onClick={() => { setShowCardForm(false); setCardBeingEdited(null) }}>Cancel</button><button type="submit" className="primary-button"><Icon name={cardBeingEdited ? 'check' : 'plus'} size={17} /> {cardBeingEdited ? 'Save changes' : 'Add card'}</button></div>
+        </form>
+      </Modal>}
+      {cardPendingDelete && selectedDeck && <Modal title="Delete flashcard?" subtitle="This removes the card and its review schedule from this deck. This cannot be undone." onClose={() => setCardPendingDelete(null)}>
+        <div className="delete-card-preview"><strong><FuriganaText text={cardPendingDelete.kanji || cardPendingDelete.kana} /></strong><span>{cardPendingDelete.english}{cardPendingDelete.spanish ? ` · ${cardPendingDelete.spanish}` : ''}</span></div>
+        <div className="modal-actions"><button className="outline-button" onClick={() => setCardPendingDelete(null)}>Keep card</button><button className="primary-button danger-button" onClick={deleteCard}><Icon name="trash" size={16} /> Delete card</button></div>
+      </Modal>}
       {showExportModal && <Modal title="Export your decks" subtitle="Choose which decks to back up or move to another device." onClose={() => setShowExportModal(false)}>
         <div className="deck-selection-toolbar"><label className="select-all-option"><input type="checkbox" checked={data.decks.length > 0 && exportSelectedIds.length === data.decks.length} onChange={() => setExportSelectedIds(exportSelectedIds.length === data.decks.length ? [] : data.decks.map((deck) => deck.id))} />Select all decks</label><span>{exportSelectedIds.length} selected</span></div>
         <div className="deck-choice-list">{data.decks.map((deck) => <DeckChoice key={deck.id} deck={deck} checked={exportSelectedIds.includes(deck.id)} onChange={() => setExportSelectedIds((ids) => ids.includes(deck.id) ? ids.filter((id) => id !== deck.id) : [...ids, deck.id])} />)}</div>
@@ -579,7 +764,7 @@ function Metric({ label, value, detail, icon, progress }: { label: string; value
 }
 
 function DeckCard({ deck, onStudy, onSelect, selected }: { deck: Deck; onStudy: () => void; onSelect: () => void; selected: boolean }) {
-  return <article className={`deck-card ${selected ? 'selected' : ''}`}><button className={`deck-card-art ${deck.color}`} onClick={onSelect} aria-label={`Select ${deck.name}`}><span className="deck-card-jp">{deck.color === 'coral' ? 'ことば' : deck.color === 'lavender' ? 'あいう' : '会話'}</span><span className="deck-card-mark">✳</span></button><div className="deck-card-content"><div className="deck-card-title"><h3>{deck.name}</h3><span>{deck.cards.length} cards</span></div><p>{deck.description}</p><button className="deck-card-study" onClick={onStudy}>Study deck <Icon name="arrow" size={15} /></button></div></article>
+  return <article className={`deck-card ${selected ? 'selected' : ''}`}><button className={`deck-card-art ${deck.color}`} onClick={onSelect} aria-label={`Select ${deck.name}`} aria-pressed={selected}><span className="deck-card-jp">{deck.color === 'coral' ? 'ことば' : deck.color === 'lavender' ? 'あいう' : '会話'}</span><span className="deck-card-mark">✳</span></button><div className="deck-card-content"><div className="deck-card-title"><h3>{deck.name}</h3><span>{deck.cards.length} cards</span></div><p>{deck.description}</p><button className="deck-card-study" onClick={onStudy}>Study deck <Icon name="arrow" size={15} /></button></div></article>
 }
 
 function DeckChoice({ deck, checked, onChange }: { deck: Deck; checked: boolean; onChange: () => void }) {
@@ -591,8 +776,27 @@ function DeckRow({ deck, onClick }: { deck: Deck; onClick: () => void }) {
   return <button className="deck-row" onClick={onClick}><span className={`deck-row-art ${deck.color}`}>{deck.color === 'coral' ? 'あ' : deck.color === 'lavender' ? 'い' : 'う'}</span><span className="deck-row-info"><strong>{deck.name}</strong><small>{deck.cards.length} cards · {percentage}% familiar</small></span><span className="deck-row-progress"><i style={{ width: `${percentage}%` }} /></span><span className="deck-row-arrow"><Icon name="chevron" size={18} /></span></button>
 }
 
-function CardList({ deck }: { deck: Deck }) {
-  return <div className="card-list">{deck.cards.slice(0, 5).map((card) => <div className="card-list-row" key={card.id}><span className="card-list-kana">{card.kana}</span><span className="card-list-meaning">{card.english}<small>{card.spanish}</small></span><span className="card-list-kanji">{card.kanji || card.reading}</span></div>)}{deck.cards.length > 5 && <div className="card-list-more">and {deck.cards.length - 5} more cards</div>}{deck.cards.length === 0 && <div className="card-list-more">No cards yet — add your first one above.</div>}</div>
+function CardList({ deck, page, onEdit, onDelete }: { deck: Deck; page: number; onEdit: (card: Flashcard) => void; onDelete: (card: Flashcard) => void }) {
+  const cards = deck.cards.slice(page * CARDS_PER_PAGE, (page + 1) * CARDS_PER_PAGE)
+  if (deck.cards.length === 0) return <div className="card-list-more">No cards yet — add your first one above.</div>
+  return <div className="card-list">{cards.map((card) => <div className="card-list-row" key={card.id}>
+    <span className="card-list-kana">{card.kana}</span>
+    <span className="card-list-meaning">{card.english}<small>{card.spanish}</small></span>
+    <span className="card-list-kanji"><FuriganaText text={card.kanji || card.reading} /></span>
+    <span className="card-list-actions">
+      <button type="button" aria-label={`Edit ${card.english}`} title="Edit card" onClick={() => onEdit(card)}><Icon name="edit" size={14} /></button>
+      <button type="button" aria-label={`Delete ${card.english}`} title="Delete card" onClick={() => onDelete(card)}><Icon name="trash" size={14} /></button>
+    </span>
+  </div>)}</div>
+}
+
+function Pagination({ label, page, pageCount, onChange, className = '' }: { label: string; page: number; pageCount: number; onChange: (page: number) => void; className?: string }) {
+  if (pageCount <= 1) return null
+  return <nav className={`pagination ${className}`} aria-label={`${label} pages`}>
+    <button type="button" aria-label={`Previous ${label.toLowerCase()} page`} disabled={page === 0} onClick={() => onChange(page - 1)}><Icon name="back" size={15} /></button>
+    <span>{label} page {page + 1} of {pageCount}</span>
+    <button type="button" aria-label={`Next ${label.toLowerCase()} page`} disabled={page >= pageCount - 1} onClick={() => onChange(page + 1)}><Icon name="chevron" size={15} /></button>
+  </nav>
 }
 
 function Modal({ title, subtitle, onClose, children }: { title: string; subtitle: string; onClose: () => void; children: React.ReactNode }) {
