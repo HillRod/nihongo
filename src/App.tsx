@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { loadStoredData, saveStoredData } from './storage'
 import type { AppData, Deck, Flashcard, StudyCardRef } from './types'
+import KanjiModule from './KanjiModule'
 import './App.css'
 
 const today = () => new Date().toISOString().slice(0, 10)
@@ -155,6 +156,7 @@ const iconPaths: Record<string, React.ReactNode> = {
   cards: <><rect x="3" y="5" width="14" height="15" rx="2" /><path d="M7 3h12a2 2 0 0 1 2 2v12M7 10h6M7 14h6" /></>,
   layers: <><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 12 9 5 9-5M3 16l9 5 9-5" /></>,
   chart: <><path d="M3 3v18h18" /><path d="m8 14 4-4 4 3 5-7" /></>,
+  kanji: <><path d="M4 5h16M8 3v4m8-4v4M5 10h14M8 14h8m-8 4h5" /><path d="M7 10v10m10-10v10" /></>,
   settings: <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.7-1.4-2.4L7.3 15a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.7 1.4 2.4-1.4 1.1a8 8 0 0 1-.1 2Z" /></>,
   plus: <><path d="M12 5v14M5 12h14" /></>,
   arrow: <><path d="M7 17 17 7M7 7h10v10" /></>,
@@ -679,7 +681,7 @@ function App() {
         <div className="sidebar-label">YOUR SPACE</div>
         <nav className="main-nav" aria-label="Main navigation">
           {[
-            ['Overview', 'home'], ['Flashcards', 'cards'], ['My decks', 'layers'], ['Progress', 'chart'],
+            ['Overview', 'home'], ['Flashcards', 'cards'], ['My decks', 'layers'], ['Kanji', 'kanji'], ['Progress', 'chart'],
           ].map(([label, icon]) => (
             <button key={label} aria-label={label} title={label} className={`nav-item ${activeNav === label ? 'active' : ''}`} onClick={() => selectNav(label)}>
               <Icon name={icon} size={19} /><span>{label}</span>
@@ -778,6 +780,8 @@ function App() {
                 <Pagination label="Card" page={currentCardPage} pageCount={cardPageCount} onChange={setCardPage} className="card-pagination" />
               </div>}
             </section>
+          ) : activeNav === 'Kanji' ? (
+            <KanjiModule active={activeNav === 'Kanji'} />
           ) : activeNav === 'Progress' ? (
             <section className="progress-page">
               <div className="eyebrow">YOUR LEARNING JOURNEY</div><h1>Look how far you’ve come<span className="accent-dot">.</span></h1><p className="page-intro">Every card you remember is a little win worth celebrating.</p>
@@ -826,7 +830,7 @@ function App() {
           )}
         </div>
       </main>
-      <nav className="mobile-nav" aria-label="Mobile navigation">{[['Overview','home'],['Flashcards','cards'],['My decks','layers'],['Progress','chart']].map(([label, icon]) => <button key={label} className={activeNav === label ? 'active' : ''} onClick={() => selectNav(label)}><Icon name={icon} size={20} /><span>{label === 'Overview' ? 'Home' : label === 'My decks' ? 'Decks' : label}</span></button>)}</nav>
+      <nav className="mobile-nav" aria-label="Mobile navigation">{[['Overview','home'],['Flashcards','cards'],['My decks','layers'],['Kanji','kanji'],['Progress','chart']].map(([label, icon]) => <button key={label} className={activeNav === label ? 'active' : ''} onClick={() => selectNav(label)}><Icon name={icon} size={20} /><span>{label === 'Overview' ? 'Home' : label === 'My decks' ? 'Decks' : label}</span></button>)}</nav>
 
       {showDeckForm && <Modal title={deckBeingEdited ? 'Edit deck' : 'Create a deck'} subtitle={deckBeingEdited ? 'Update this deck’s name, description, or color. Its cards and review progress will stay the same.' : 'A little collection of words that matter to you.'} onClose={() => { setShowDeckForm(false); setDeckBeingEdited(null) }}><form key={deckBeingEdited?.id ?? 'new-deck'} className="modal-form" onSubmit={saveDeck}><label>Deck name<input name="name" required maxLength={40} placeholder="e.g. At the coffee shop" defaultValue={deckBeingEdited?.name ?? ''} autoFocus /></label><label>A short description<input name="description" maxLength={90} placeholder="What are you learning?" defaultValue={deckBeingEdited?.description ?? ''} /></label><fieldset className="deck-color-picker"><legend>Deck color</legend><div className="deck-color-options">{deckColors.map(({ value, label }) => <label key={value}><input type="radio" name="color" value={value} defaultChecked={value === (deckBeingEdited?.color ?? 'purple')} /><span className={`deck-color-swatch ${value}`} aria-hidden="true" /><span>{label}</span></label>)}</div></fieldset><div className="modal-actions"><button type="button" className="outline-button" onClick={() => { setShowDeckForm(false); setDeckBeingEdited(null) }}>Cancel</button><button type="submit" className="primary-button"><Icon name={deckBeingEdited ? 'check' : 'plus'} size={17} /> {deckBeingEdited ? 'Save changes' : 'Create deck'}</button></div></form></Modal>}
       {deckPendingDelete && <Modal title="Delete this deck?" subtitle="This cannot be undone. Review what will be removed and confirm below." onClose={cancelDeckDelete}>

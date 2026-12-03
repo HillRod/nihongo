@@ -21,6 +21,14 @@ npm run dev
 - In **My decks**, export selected decks or the whole library. Import a JSON file or the project starter pack, choose which decks to add, or explicitly replace the entire local library after confirming the destructive action.
 - Exported cards include their review schedules, so they can be moved to another device with a file or cloud drive. IndexedDB itself is local to each browser/device.
 
+## Kanji library
+
+- The separate **Kanji** section groups the default library from JLPT N5 through N1, with unclassified kanji afterward. Search ranks exact matches first, and filters are available for JLPT level or school grade. Toggle compact view to show only the characters; results are paged at 48 per page.
+- Create kanji-only decks in a dialog, browse each deck separately, and add characters directly from their detail view. Removing a kanji requires confirmation. Export selected decks or import a JSON bundle with merge or confirmed replace options. These decks use their own IndexedDB database and do not change vocabulary flashcards.
+- Select a kanji to open a detail dialog with its readings and meanings alongside the standard KanjiVG stroke-order guide. Draw over the guide with a mouse, touch, or stylus; the optional Kaisho form is available when that SVG variant exists. Expand **Vocabulary and usage** to see common example words and their readings and definitions; the same list is available during study. The library heading and deck-creation button are hidden while a study session is active.
+- `public/kanji/kanjis.json` is the compact kanji-only index used in the browser. `public/kanji/words/` contains small, lazily loaded shards with up to 12 frequency-ranked examples per kanji. `public/kanji/svg/` contains the KanjiVG diagrams. The full kanjiapi.dev source is kept as `data/kanji/kanjiapi_full.json.zip` outside `public`, so it is not copied into the published site. The extracted `public/kanji/kanjiapi_full.json` is git-ignored; `npm run build:kanji-index` reads the ZIP directly to regenerate the compact assets. The app itself does not load the source archive.
+- KanjiAPI.dev data: <https://kanjiapi.dev/>. KanjiVG stroke diagrams are distributed under CC BY-SA 3.0 and require attribution to KanjiVG: <http://kanjivg.tagaini.net/>.
+
 Deck bundles use a `version` field and a `decks` array. Each deck contains its name, description, color, and cards. Imported files are checked before the preview appears. The project starter JSON lives at `public/decks/beginner-starter.json`; replace it with a bundle you have permission to use to load your own study material.
 
 The starter pack contains original beginner vocabulary and is not copied from a textbook. The app can import user-provided lesson decks, but does not include Minna no Nihongo's copyrighted vocabulary, example sentences, or lesson content.
@@ -29,5 +37,6 @@ The starter pack contains original beginner vocabulary and is not copied from a 
 
 - `npm run dev` — start the local development server
 - `npm run build` — type-check and create a production build
+- `npm run build:kanji-index` — regenerate the compact browser index from `data/kanji/kanjiapi_full.json.zip`
 - `npm run lint` — run ESLint
 - `npm run preview` — preview the production build

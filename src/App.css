@@ -714,7 +714,7 @@ h1 {
   .topbar-actions { gap: 9px; }
   .streak-pill { padding: 6px 8px; font-size: 9px; }
   .page-content { padding: 25px 18px 35px; }
-  .mobile-nav { position: fixed; inset: auto 0 0; z-index: 10; display: grid; grid-template-columns: repeat(4, 1fr); padding: 7px 8px max(7px, env(safe-area-inset-bottom)); background: rgba(255,255,255,.96); border-top: 1px solid #eeeae4; backdrop-filter: blur(12px); }
+  .mobile-nav { position: fixed; inset: auto 0 0; z-index: 10; display: grid; grid-template-columns: repeat(5, 1fr); padding: 7px 8px max(7px, env(safe-area-inset-bottom)); background: rgba(255,255,255,.96); border-top: 1px solid #eeeae4; backdrop-filter: blur(12px); }
   .mobile-nav button { display: grid; justify-items: center; gap: 3px; padding: 4px 0; color: #9c948c; background: none; border: 0; cursor: pointer; font-size: 8px; }
   .mobile-nav button.active { color: #bf6d56; }
   .welcome-row { align-items: flex-start; flex-direction: column; gap: 15px; margin-bottom: 19px; }

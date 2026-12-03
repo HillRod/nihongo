@@ -11,6 +11,7 @@ node_modules
 dist
 dist-ssr
 *.local
+public/kanji/kanjiapi_full.json
 
 # Editor directories and files
 .vscode/*

@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "build:kanji-index": "node scripts/build-kanji-index.mjs",
     "preview": "vite preview",
     "deploy": "npm run build && gh-pages -d dist"
   },
@@ -27,6 +28,7 @@
     "eslint": "^10.15.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
+    "fflate": "^0.8.3",
     "globals": "^17.14.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.73.0",
