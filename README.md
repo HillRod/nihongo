@@ -14,7 +14,7 @@ npm run dev
 - Create decks and add cards with English and Spanish meanings, hiragana/katakana, kanji, a reading, and an example sentence.
 - Add furigana inline to kanji and Japanese examples with `漢字[かな]` (for example, `食[た]べる`). During study, choose whether readings appear above or below the kanji, or hide them; the preference is saved on this device.
 - New decks can use any of 12 coordinated colors. The palette includes the colors used by the bundled starter decks and remains distinct in light and dark themes.
-- In **My decks**, browse decks with desktop pagination or a swipeable mobile carousel. Cards are paginated 10 at a time and can be edited or deleted with confirmation; editing preserves their review schedules.
+- In **My decks**, browse decks with desktop pagination or a swipeable mobile carousel. Edit deck details without changing its cards or review schedules, or delete a deck after a two-step confirmation. Cards are paginated 10 at a time and can be edited or deleted with confirmation; editing preserves their review schedules.
 - Configure a study session by selecting decks, a time limit, and a card count; the setup estimates one minute per card. Due cards are prioritized by their `dueAt` schedule, and cards rated Again return to the bottom of the current session queue.
 - Review by recalling the Japanese before revealing the answer, then rate it Again, Hard, Good, or Easy to schedule the next review. Select multiple decks for a mixed session.
 - Decks and review progress are saved in this browser's IndexedDB database. No account or server is required. Existing data in the earlier local-storage format is migrated automatically.

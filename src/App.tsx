@@ -200,6 +200,9 @@ function App() {
   const [sessionEndsAt, setSessionEndsAt] = useState<number | null>(null)
   const [remainingSeconds, setRemainingSeconds] = useState(0)
   const [showDeckForm, setShowDeckForm] = useState(false)
+  const [deckBeingEdited, setDeckBeingEdited] = useState<Deck | null>(null)
+  const [deckPendingDelete, setDeckPendingDelete] = useState<Deck | null>(null)
+  const [confirmDeckDelete, setConfirmDeckDelete] = useState(false)
   const [showCardForm, setShowCardForm] = useState(false)
   const [cardBeingEdited, setCardBeingEdited] = useState<Flashcard | null>(null)
   const [cardPendingDelete, setCardPendingDelete] = useState<Flashcard | null>(null)
@@ -436,24 +439,73 @@ function App() {
     }
   }
 
-  const createDeck = (event: React.FormEvent<HTMLFormElement>) => {
+  const openNewDeckForm = () => {
+    setDeckBeingEdited(null)
+    setShowDeckForm(true)
+  }
+
+  const openDeckEditor = (deck: Deck) => {
+    setDeckBeingEdited(deck)
+    setShowDeckForm(true)
+  }
+
+  const saveDeck = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const name = String(form.get('name') ?? '').trim()
     if (!name) return
-    const deck: Deck = {
-      id: createId(),
-      name,
-      description: String(form.get('description') ?? '').trim() || 'A little more Japanese, one card at a time',
-      color: String(form.get('color') ?? 'purple'),
-      cards: [],
+    const description = String(form.get('description') ?? '').trim()
+    const color = String(form.get('color') ?? 'purple')
+    if (deckBeingEdited) {
+      setData((current) => ({
+        ...current,
+        decks: current.decks.map((deck) => deck.id !== deckBeingEdited.id
+          ? deck
+          : { ...deck, name, description, color }),
+      }))
+    } else {
+      const deck: Deck = {
+        id: createId(),
+        name,
+        description: description || 'A little more Japanese, one card at a time',
+        color,
+        cards: [],
+      }
+      setData((current) => ({ ...current, decks: [...current.decks, deck] }))
+      setSelectedDeckId(deck.id)
+      setDeckPage(Math.floor(data.decks.length / DECKS_PER_PAGE))
+      setCardPage(0)
     }
-    setData((current) => ({ ...current, decks: [...current.decks, deck] }))
-    setSelectedDeckId(deck.id)
-    setDeckPage(Math.floor(data.decks.length / DECKS_PER_PAGE))
-    setCardPage(0)
     setShowDeckForm(false)
+    setDeckBeingEdited(null)
     setActiveNav('My decks')
+  }
+
+  const requestDeckDelete = (deck: Deck) => {
+    setDeckPendingDelete(deck)
+    setConfirmDeckDelete(false)
+  }
+
+  const cancelDeckDelete = () => {
+    setDeckPendingDelete(null)
+    setConfirmDeckDelete(false)
+  }
+
+  const deleteDeck = () => {
+    if (!deckPendingDelete || !confirmDeckDelete) return
+    const remainingDecks = data.decks.filter((deck) => deck.id !== deckPendingDelete.id)
+    setData((current) => ({ ...current, decks: current.decks.filter((deck) => deck.id !== deckPendingDelete.id) }))
+    setSelectedStudyDeckIds((current) => current.filter((id) => id !== deckPendingDelete.id))
+    if (selectedDeckId === deckPendingDelete.id) {
+      const nextDeck = remainingDecks[0]
+      setSelectedDeckId(nextDeck?.id ?? '')
+      setDeckPage(nextDeck ? Math.floor(data.decks.findIndex((deck) => deck.id === nextDeck.id) / DECKS_PER_PAGE) : 0)
+      setCardPage(0)
+    } else {
+      setDeckPage((page) => Math.min(page, Math.max(0, Math.ceil(remainingDecks.length / DECKS_PER_PAGE) - 1)))
+    }
+    setNotice(`Deleted "${deckPendingDelete.name}" and its ${deckPendingDelete.cards.length} cards.`)
+    cancelDeckDelete()
   }
 
   const openNewCardForm = () => {
@@ -559,7 +611,7 @@ function App() {
 
   const importProjectDecks = async () => {
     try {
-      const response = await fetch('/decks/beginner-starter.json')
+      const response = await fetch(`${import.meta.env.BASE_URL}decks/beginner-starter.json`)
       if (!response.ok) throw new Error(`Could not load the project deck file (HTTP ${response.status}).`)
       beginImport(parseDeckBundle(await response.json() as unknown))
     } catch (error) {
@@ -635,7 +687,7 @@ function App() {
             </button>
           ))}
         </nav>
-        <div className="sidebar-decks-heading"><span className="sidebar-label">YOUR DECKS</span><button aria-label="Create a deck" className="tiny-add" onClick={() => setShowDeckForm(true)}><Icon name="plus" size={16} /></button></div>
+        <div className="sidebar-decks-heading"><span className="sidebar-label">YOUR DECKS</span><button aria-label="Create a deck" className="tiny-add" onClick={openNewDeckForm}><Icon name="plus" size={16} /></button></div>
         <div className="sidebar-decks">
           {data.decks.slice(0, 4).map((deck) => (
             <button key={deck.id} className={`deck-link ${selectedDeckId === deck.id ? 'chosen' : ''}`} onClick={() => { selectLibraryDeck(deck); selectNav('My decks') }}>
@@ -708,11 +760,11 @@ function App() {
             </section>
           ) : activeNav === 'My decks' ? (
             <section className="decks-page">
-              <div className="page-heading-row"><div><div className="eyebrow">YOUR PERSONAL LIBRARY</div><h1>My decks<span className="accent-dot">.</span></h1><p>Build a collection that makes learning feel like yours.</p></div><button className="primary-button" onClick={() => setShowDeckForm(true)}><Icon name="plus" size={18} /> Create a deck</button></div>
+              <div className="page-heading-row"><div><div className="eyebrow">YOUR PERSONAL LIBRARY</div><h1>My decks<span className="accent-dot">.</span></h1><p>Build a collection that makes learning feel like yours.</p></div><button className="primary-button" onClick={openNewDeckForm}><Icon name="plus" size={18} /> Create a deck</button></div>
               <div className="deck-toolbar"><span>{data.decks.length} decks · {allCards.length} cards</span><div><button className="outline-button" onClick={() => { setExportSelectedIds(data.decks.map((deck) => deck.id)); setShowExportModal(true) }}><Icon name="download" size={16} /> Export JSON</button><button className="outline-button" onClick={() => importRef.current?.click()}><Icon name="upload" size={16} /> Import file</button><button className="outline-button" onClick={importProjectDecks}>Project starter</button><input ref={importRef} className="visually-hidden" type="file" accept="application/json,.json" onChange={importDecks} /></div></div>
-              <div className="deck-grid">{visibleDecks.map((deck) => <DeckCard key={deck.id} deck={deck} onStudy={() => openStudy(deck)} onSelect={() => selectLibraryDeck(deck)} selected={deck.id === selectedDeckId} />)}</div>
+              <div className="deck-grid">{visibleDecks.map((deck) => <DeckCard key={deck.id} deck={deck} onStudy={() => openStudy(deck)} onSelect={() => selectLibraryDeck(deck)} onEdit={() => openDeckEditor(deck)} onDelete={() => requestDeckDelete(deck)} selected={deck.id === selectedDeckId} />)}</div>
               <div className="deck-carousel" ref={deckCarouselRef} role="region" aria-label="Deck carousel" aria-roledescription="carousel" onScroll={handleDeckCarouselScroll}>
-                {data.decks.map((deck, index) => <div className="deck-carousel-slide" data-deck-id={deck.id} key={deck.id} role="group" aria-roledescription="slide" aria-label={`${deck.name}, ${index + 1} of ${data.decks.length}`}><DeckCard deck={deck} onStudy={() => openStudy(deck)} onSelect={() => selectLibraryDeck(deck)} selected={deck.id === selectedDeckId} /></div>)}
+                {data.decks.map((deck, index) => <div className="deck-carousel-slide" data-deck-id={deck.id} key={deck.id} role="group" aria-roledescription="slide" aria-label={`${deck.name}, ${index + 1} of ${data.decks.length}`}><DeckCard deck={deck} onStudy={() => openStudy(deck)} onSelect={() => selectLibraryDeck(deck)} onEdit={() => openDeckEditor(deck)} onDelete={() => requestDeckDelete(deck)} selected={deck.id === selectedDeckId} /></div>)}
               </div>
               <div className="deck-carousel-controls">
                 <button className="carousel-arrow" aria-label="Previous deck" disabled={selectedDeckIndex <= 0} onClick={() => { const deck = data.decks[selectedDeckIndex - 1]; if (deck) selectLibraryDeck(deck) }}><Icon name="back" size={16} /></button>
@@ -766,7 +818,7 @@ function App() {
               <section className="bottom-grid">
                 <div className="deck-section"><div className="section-heading"><div><div className="eyebrow">YOUR COLLECTION</div><h2>Pick a deck</h2></div><button className="text-link" onClick={() => selectNav('My decks')}>View all <Icon name="arrow" size={15} /></button></div>
                   <div className="deck-list">{data.decks.slice(0, 3).map((deck) => <DeckRow key={deck.id} deck={deck} onClick={() => { setSelectedDeckId(deck.id); openStudy(deck) }} />)}</div>
-                  <button className="add-deck-button" onClick={() => setShowDeckForm(true)}><span><Icon name="plus" size={17} /></span> Create a new deck</button>
+                  <button className="add-deck-button" onClick={openNewDeckForm}><span><Icon name="plus" size={17} /></span> Create a new deck</button>
                 </div>
                 <aside className="practice-aside"><div className="section-heading"><div><div className="eyebrow">A GENTLE REMINDER</div><h2>Learning tip</h2></div><div className="tip-sun"><Icon name="spark" size={18} /></div></div><div className="practice-tip"><div className="tip-quote">“</div><p>Try saying each new word out loud before you flip the card.</p><span>It helps your memory <i>and</i> your pronunciation.</span><div className="tip-doodle">あ<span>・</span>ア</div></div>                <div className="week-progress"><div className="week-progress-head"><span>This week</span><span>{reviewedCount} cards reviewed today</span></div><div className="week-bars">{weekDays.map((day) => { const studied = studyDateSet.has(day.key); return <div key={day.key} className="week-day"><div className={`week-bar ${studied ? 'filled' : ''}`} style={{ height: studied ? '40px' : '12px' }} /><span>{day.label}</span></div> })}</div></div></aside>
               </section>
@@ -776,7 +828,12 @@ function App() {
       </main>
       <nav className="mobile-nav" aria-label="Mobile navigation">{[['Overview','home'],['Flashcards','cards'],['My decks','layers'],['Progress','chart']].map(([label, icon]) => <button key={label} className={activeNav === label ? 'active' : ''} onClick={() => selectNav(label)}><Icon name={icon} size={20} /><span>{label === 'Overview' ? 'Home' : label === 'My decks' ? 'Decks' : label}</span></button>)}</nav>
 
-      {showDeckForm && <Modal title="Create a deck" subtitle="A little collection of words that matter to you." onClose={() => setShowDeckForm(false)}><form className="modal-form" onSubmit={createDeck}><label>Deck name<input name="name" required maxLength={40} placeholder="e.g. At the coffee shop" autoFocus /></label><label>A short description<input name="description" maxLength={90} placeholder="What are you learning?" /></label><fieldset className="deck-color-picker"><legend>Deck color</legend><div className="deck-color-options">{deckColors.map(({ value, label }) => <label key={value}><input type="radio" name="color" value={value} defaultChecked={value === 'purple'} /><span className={`deck-color-swatch ${value}`} aria-hidden="true" /><span>{label}</span></label>)}</div></fieldset><div className="modal-actions"><button type="button" className="outline-button" onClick={() => setShowDeckForm(false)}>Cancel</button><button type="submit" className="primary-button"><Icon name="plus" size={17} /> Create deck</button></div></form></Modal>}
+      {showDeckForm && <Modal title={deckBeingEdited ? 'Edit deck' : 'Create a deck'} subtitle={deckBeingEdited ? 'Update this deck’s name, description, or color. Its cards and review progress will stay the same.' : 'A little collection of words that matter to you.'} onClose={() => { setShowDeckForm(false); setDeckBeingEdited(null) }}><form key={deckBeingEdited?.id ?? 'new-deck'} className="modal-form" onSubmit={saveDeck}><label>Deck name<input name="name" required maxLength={40} placeholder="e.g. At the coffee shop" defaultValue={deckBeingEdited?.name ?? ''} autoFocus /></label><label>A short description<input name="description" maxLength={90} placeholder="What are you learning?" defaultValue={deckBeingEdited?.description ?? ''} /></label><fieldset className="deck-color-picker"><legend>Deck color</legend><div className="deck-color-options">{deckColors.map(({ value, label }) => <label key={value}><input type="radio" name="color" value={value} defaultChecked={value === (deckBeingEdited?.color ?? 'purple')} /><span className={`deck-color-swatch ${value}`} aria-hidden="true" /><span>{label}</span></label>)}</div></fieldset><div className="modal-actions"><button type="button" className="outline-button" onClick={() => { setShowDeckForm(false); setDeckBeingEdited(null) }}>Cancel</button><button type="submit" className="primary-button"><Icon name={deckBeingEdited ? 'check' : 'plus'} size={17} /> {deckBeingEdited ? 'Save changes' : 'Create deck'}</button></div></form></Modal>}
+      {deckPendingDelete && <Modal title="Delete this deck?" subtitle="This cannot be undone. Review what will be removed and confirm below." onClose={cancelDeckDelete}>
+        <div className="delete-card-preview"><strong>{deckPendingDelete.name}</strong><span>{deckPendingDelete.cards.length} {deckPendingDelete.cards.length === 1 ? 'card' : 'cards'} and their review schedules will be deleted.</span></div>
+        <div className="replace-warning"><strong>This will permanently delete this deck.</strong><span>The deck and all its cards and review progress will be removed from this device.</span><label><input type="checkbox" checked={confirmDeckDelete} onChange={(event) => setConfirmDeckDelete(event.target.checked)} />I understand and want to delete this deck.</label></div>
+        <div className="modal-actions"><button className="outline-button" onClick={cancelDeckDelete}>Keep deck</button><button className="primary-button danger-button" disabled={!confirmDeckDelete} onClick={deleteDeck}><Icon name="trash" size={16} /> Delete deck</button></div>
+      </Modal>}
       {showCardForm && selectedDeck && <Modal title={cardBeingEdited ? 'Edit flashcard' : 'Add a flashcard'} subtitle={`${cardBeingEdited ? 'Update' : 'Add'} a word in ${selectedDeck.name}. Use 漢字[かな] to add furigana, e.g. 食[た]べる.`} onClose={() => { setShowCardForm(false); setCardBeingEdited(null) }}>
         <form key={cardBeingEdited?.id ?? 'new-card'} className="modal-form card-form" onSubmit={saveCard}>
           <div className="form-pair"><label>English meaning<input name="english" required placeholder="e.g. To drink" defaultValue={cardBeingEdited?.english ?? ''} /></label><label>Spanish meaning<input name="spanish" placeholder="e.g. Beber" defaultValue={cardBeingEdited?.spanish ?? ''} /></label></div>
@@ -811,8 +868,8 @@ function Metric({ label, value, detail, icon, progress }: { label: string; value
   return <div className="metric-card"><div className="metric-top"><span>{label}</span><span className="metric-icon"><Icon name={icon} size={18} /></span></div><strong>{value}</strong><div className="metric-detail">{progress !== undefined ? <span className="mini-progress"><i style={{ width: `${progress}%` }} /></span> : null}{detail}</div></div>
 }
 
-function DeckCard({ deck, onStudy, onSelect, selected }: { deck: Deck; onStudy: () => void; onSelect: () => void; selected: boolean }) {
-  return <article className={`deck-card ${selected ? 'selected' : ''}`}><button className={`deck-card-art ${deck.color}`} onClick={onSelect} aria-label={`Select ${deck.name}`} aria-pressed={selected}><span className="deck-card-jp">{deck.color === 'coral' ? 'ことば' : deck.color === 'lavender' ? 'あいう' : '会話'}</span><span className="deck-card-mark">✳</span></button><div className="deck-card-content"><div className="deck-card-title"><h3>{deck.name}</h3><span>{deck.cards.length} cards</span></div><p>{deck.description}</p><button className="deck-card-study" onClick={onStudy}>Study deck <Icon name="arrow" size={15} /></button></div></article>
+function DeckCard({ deck, onStudy, onSelect, onEdit, onDelete, selected }: { deck: Deck; onStudy: () => void; onSelect: () => void; onEdit: () => void; onDelete: () => void; selected: boolean }) {
+  return <article className={`deck-card ${selected ? 'selected' : ''}`}><button className={`deck-card-art ${deck.color}`} onClick={onSelect} aria-label={`Select ${deck.name}`} aria-pressed={selected}><span className="deck-card-jp">{deck.color === 'coral' ? 'ことば' : deck.color === 'lavender' ? 'あいう' : '会話'}</span><span className="deck-card-mark">✳</span></button><div className="deck-card-content"><div className="deck-card-title"><h3>{deck.name}</h3><span>{deck.cards.length} cards</span></div><p>{deck.description}</p><div className="deck-card-actions"><button className="deck-card-study" onClick={onStudy}>Study deck <Icon name="arrow" size={15} /></button><span className="card-list-actions"><button type="button" aria-label={`Edit deck ${deck.name}`} title="Edit deck" onClick={onEdit}><Icon name="edit" size={14} /></button><button type="button" aria-label={`Delete deck ${deck.name}`} title="Delete deck" onClick={onDelete}><Icon name="trash" size={14} /></button></span></div></div></article>
 }
 
 function DeckChoice({ deck, checked, onChange }: { deck: Deck; checked: boolean; onChange: () => void }) {
