@@ -195,6 +195,10 @@ function App() {
   const [isFlipped, setIsFlipped] = useState(false)
   const [cardIndex, setCardIndex] = useState(0)
   const [studyQueue, setStudyQueue] = useState<StudyCardRef[]>([])
+  const [studyDurationMinutes, setStudyDurationMinutes] = useState(10)
+  const [studyCardLimit, setStudyCardLimit] = useState(10)
+  const [sessionEndsAt, setSessionEndsAt] = useState<number | null>(null)
+  const [remainingSeconds, setRemainingSeconds] = useState(0)
   const [showDeckForm, setShowDeckForm] = useState(false)
   const [showCardForm, setShowCardForm] = useState(false)
   const [cardBeingEdited, setCardBeingEdited] = useState<Flashcard | null>(null)
@@ -253,6 +257,21 @@ function App() {
     if (deckCarouselScrollTimer.current !== null) window.clearTimeout(deckCarouselScrollTimer.current)
   }, [])
 
+  useEffect(() => {
+    if (!isStudying || sessionEndsAt === null) return
+    const updateRemaining = () => {
+      const remaining = Math.max(0, Math.ceil((sessionEndsAt - Date.now()) / 1000))
+      setRemainingSeconds(remaining)
+      if (remaining === 0) {
+        setIsStudying(false)
+        setNotice('Time is up. Your reviewed cards have been saved.')
+      }
+    }
+    updateRemaining()
+    const timer = window.setInterval(updateRemaining, 1000)
+    return () => window.clearInterval(timer)
+  }, [isStudying, sessionEndsAt])
+
   const selectedDeck = data.decks.find((deck) => deck.id === selectedDeckId) ?? data.decks[0]
   const selectedDeckIndex = selectedDeck ? data.decks.findIndex((deck) => deck.id === selectedDeck.id) : -1
   const deckPageCount = Math.ceil(data.decks.length / DECKS_PER_PAGE)
@@ -263,7 +282,10 @@ function App() {
   const selectedStudyDecks = data.decks.filter((deck) => selectedStudyDeckIds.includes(deck.id))
   const allCards = data.decks.flatMap((deck) => deck.cards.map((card) => ({ ...card, deckId: deck.id })))
   const dueCount = allCards.filter((card) => card.dueAt <= now).length
-  const selectedDueCount = selectedStudyDecks.flatMap((deck) => deck.cards).filter((card) => card.dueAt <= now).length
+  const selectedStudyCards = selectedStudyDecks.flatMap((deck) => deck.cards.map((card) => ({ ...card, deckId: deck.id })))
+  const selectedDueCount = selectedStudyCards.filter((card) => card.dueAt <= now).length
+  const eligibleStudyCount = selectedDueCount || selectedStudyCards.length
+  const sessionCardCount = Math.min(studyCardLimit, eligibleStudyCount)
   const reviewedCount = data.lastStudyDate === today() ? data.studiedToday : 0
   const studyDateSet = useMemo(() => new Set(data.studyDates), [data.studyDates])
   const streakCount = useMemo(() => {
@@ -351,10 +373,11 @@ function App() {
       return
     }
     selectLibraryDeck(target)
-    startStudyWithDecks([target.id])
+    setSelectedStudyDeckIds([target.id])
+    setActiveNav('Flashcards')
   }
 
-  const startStudyWithDecks = (deckIds: string[]) => {
+  const startStudyWithDecks = (deckIds: string[], cardLimit = studyCardLimit, durationMinutes = studyDurationMinutes) => {
     const decks = data.decks.filter((deck) => deckIds.includes(deck.id))
     const cards = decks.flatMap((deck) => deck.cards.map((card) => ({ deckId: deck.id, cardId: card.id, dueAt: card.dueAt })))
     if (cards.length === 0) {
@@ -362,18 +385,27 @@ function App() {
       return
     }
     const dueCards = cards.filter((card) => card.dueAt <= Date.now())
-    const queue = (dueCards.length ? dueCards : cards).map(({ deckId, cardId }) => ({ deckId, cardId })).sort(() => Math.random() - 0.5)
+    const queue = (dueCards.length ? dueCards : cards)
+      .sort((a, b) => a.dueAt - b.dueAt || Math.random() - 0.5)
+      .slice(0, cardLimit)
+      .map(({ deckId, cardId }) => ({ deckId, cardId }))
+    if (queue.length === 0) {
+      setNotice('There are no cards available in the selected decks.')
+      return
+    }
     setSelectedStudyDeckIds(decks.map((deck) => deck.id))
     if (decks.length === 1) selectLibraryDeck(decks[0])
     setStudyQueue(queue)
     setCardIndex(0)
     setIsFlipped(false)
+    setSessionEndsAt(Date.now() + durationMinutes * 60 * 1000)
+    setRemainingSeconds(durationMinutes * 60)
     setIsStudying(true)
     setActiveNav('Flashcards')
   }
 
   const rateCard = (rating: 'again' | 'hard' | 'good' | 'easy') => {
-    if (!currentDeck || !currentCard) return
+    if (!currentDeck || !currentCard || !currentRef) return
     const reviewTime = Date.now()
     const days = { again: 0, hard: Math.max(1, currentCard.interval || 1), good: Math.max(3, currentCard.interval * 2 || 3), easy: Math.max(7, currentCard.interval * 3 || 7) }
     const interval = days[rating]
@@ -393,8 +425,10 @@ function App() {
         }),
       }),
     }))
+    const nextQueue = rating === 'again' ? [...studyQueue, currentRef] : studyQueue
+    setStudyQueue(nextQueue)
     setIsFlipped(false)
-    if (cardIndex + 1 >= studyQueue.length) {
+    if (cardIndex + 1 >= nextQueue.length) {
       setIsStudying(false)
       setNotice('Session complete. Great work showing up for your Japanese today!')
     } else {
@@ -633,7 +667,7 @@ function App() {
             <section className="study-page">
               <button className="back-link" onClick={() => setIsStudying(false)}><Icon name="back" size={17} /> Back to overview</button>
               <div className="study-heading"><div><div className="eyebrow">STUDY SESSION · {selectedStudyDecks.length > 1 ? `MIXED REVIEW · ${selectedStudyDecks.length} DECKS` : currentDeck?.name.toUpperCase()}</div><h1>Time to remember<span className="accent-dot">.</span></h1><p>Take a breath, think of the answer, then flip when you’re ready.</p></div><button className="shuffle-button" onClick={() => { setStudyQueue((queue) => [...queue].sort(() => Math.random() - 0.5)); setCardIndex(0); setIsFlipped(false) }}><Icon name="shuffle" size={17} /> Shuffle</button></div>
-              <div className="study-progress"><div className="progress-track"><span style={{ width: `${((cardIndex + 1) / studyQueue.length) * 100}%` }} /></div><span>{cardIndex + 1} <span className="muted">/ {studyQueue.length}</span></span></div>
+              <div className="study-progress"><div className="progress-track"><span style={{ width: `${((cardIndex + 1) / studyQueue.length) * 100}%` }} /></div><span>{cardIndex + 1} <span className="muted">/ {studyQueue.length} · {Math.floor(remainingSeconds / 60)}:{String(remainingSeconds % 60).padStart(2, '0')} left</span></span></div>
               <div className="furigana-controls" role="group" aria-label="Furigana display">
                 <span>Furigana</span>
                 {([
@@ -700,8 +734,22 @@ function App() {
             </section>
           ) : activeNav === 'Flashcards' ? (
             <section className="decks-page">
-              <div className="page-heading-row"><div><div className="eyebrow">ACTIVE RECALL · MIXED PRACTICE</div><h1>Choose your decks<span className="accent-dot">.</span></h1><p>Select one or mix topics to practice switching between them.</p></div><button className="primary-button" disabled={!selectedStudyDecks.some((deck) => deck.cards.length > 0)} onClick={() => startStudyWithDecks(selectedStudyDeckIds)}><Icon name="cards" size={17} /> Study selected · {selectedDueCount} due</button></div>
+              <div className="page-heading-row"><div><div className="eyebrow">ACTIVE RECALL · MIXED PRACTICE</div><h1>Plan your session<span className="accent-dot">.</span></h1><p>Choose your decks, session length, and how many cards to review.</p></div><button className="primary-button" disabled={eligibleStudyCount === 0} onClick={() => startStudyWithDecks(selectedStudyDeckIds, sessionCardCount, studyDurationMinutes)}><Icon name="cards" size={17} /> Start session · {sessionCardCount} cards</button></div>
               <button className="text-link select-all-decks" onClick={() => setSelectedStudyDeckIds(selectedStudyDeckIds.length === data.decks.length ? [] : data.decks.map((deck) => deck.id))}>{selectedStudyDeckIds.length === data.decks.length ? 'Clear selection' : 'Select all decks'}</button>
+              <div className="study-setup">
+                <div className="setup-control">
+                  <label htmlFor="study-duration">Session time</label>
+                  <select id="study-duration" value={studyDurationMinutes} onChange={(event) => setStudyDurationMinutes(Number(event.target.value))}>
+                    {[5, 10, 15, 20, 30].map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}
+                  </select>
+                </div>
+                <div className="setup-control card-quantity-control">
+                  <label htmlFor="study-card-count">Cards in this session <strong>{sessionCardCount}</strong></label>
+                  <input id="study-card-count" type="range" min="1" max={Math.max(eligibleStudyCount, 1)} value={sessionCardCount || 1} disabled={eligibleStudyCount === 0} onChange={(event) => setStudyCardLimit(Number(event.target.value))} />
+                  <div className="setup-range-labels"><span>1</span><span>{eligibleStudyCount} available</span></div>
+                </div>
+                <div className="setup-estimate"><Icon name="spark" size={17} /><span><strong>About {sessionCardCount} min</strong><small>Estimated at 1 minute per card. The session stops at your time limit.</small></span></div>
+              </div>
               <div className="study-deck-list">{data.decks.map((deck) => <label key={deck.id} className={`study-deck-option ${selectedStudyDeckIds.includes(deck.id) ? 'checked' : ''}`}><input type="checkbox" checked={selectedStudyDeckIds.includes(deck.id)} onChange={() => toggleStudyDeck(deck.id)} /><span className={`deck-row-art ${deck.color}`}>{deck.color === 'coral' ? 'あ' : deck.color === 'lavender' ? 'い' : 'う'}</span><span className="study-deck-info"><strong>{deck.name}</strong><small>{deck.description}</small></span><span className="study-deck-count">{deck.cards.length} cards · {deck.cards.filter((card) => card.dueAt <= now).length} due</span></label>)}</div>
             </section>
           ) : (

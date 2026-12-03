@@ -553,6 +553,17 @@ h1 {
 .study-deck-info small { overflow: hidden; color: #9c938a; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .study-deck-count { margin-left: auto; color: #9c938a; font-size: 9px; white-space: nowrap; }
 .select-all-decks { margin-top: 13px; }
+.study-setup { display: grid; grid-template-columns: minmax(140px, .75fr) minmax(190px, 1fr) minmax(200px, 1.15fr); align-items: center; gap: 20px; margin-top: 14px; padding: 18px; background: #fff; border: 1px solid #efebe5; border-radius: 11px; }
+.setup-control { display: grid; gap: 9px; color: #655c53; font-size: 10px; font-weight: 600; }
+.setup-control select { min-height: 36px; padding: 0 10px; color: #62594f; background: #fffdfa; border: 1px solid #e9e4dc; border-radius: 7px; font: inherit; }
+.setup-control strong { margin-left: auto; color: var(--accent-strong); font-size: 13px; }
+.card-quantity-control label { display: flex; align-items: center; }
+.card-quantity-control input { width: 100%; margin: 0; accent-color: var(--accent-strong); cursor: pointer; }
+.setup-range-labels { display: flex; justify-content: space-between; color: #9c938a; font-size: 9px; font-weight: 400; }
+.setup-estimate { display: flex; align-items: flex-start; gap: 10px; color: var(--accent-strong); }
+.setup-estimate span { display: grid; gap: 4px; }
+.setup-estimate strong { color: #62594f; font-size: 11px; }
+.setup-estimate small { color: #9c938a; font-size: 9px; line-height: 1.45; }
 
 .study-page { width: min(690px, 100%); margin: 0 auto; }
 .back-link { display: inline-flex; align-items: center; gap: 7px; padding: 0; color: #8e867e; background: none; border: 0; cursor: pointer; font-size: 10px; }
@@ -745,6 +756,8 @@ h1 {
   .card-list-row { grid-template-columns: 65px minmax(80px, 1fr) 75px; gap: 7px; }
   .study-heading { align-items: flex-start; flex-direction: column; gap: 12px; }
   .study-heading h1 { font-size: 30px; }
+  .study-setup { grid-template-columns: 1fr; gap: 16px; padding: 14px; }
+  .setup-estimate { padding-top: 2px; }
   .flashcard, .card-face { min-height: 350px; }
   .prompt-word { font-size: 33px; }
   .answer-face { padding-right: 20px; padding-left: 20px; }
@@ -812,6 +825,7 @@ h1 {
 .app-shell[data-theme='dark'] .deck-row,
 .app-shell[data-theme='dark'] .deck-card,
 .app-shell[data-theme='dark'] .selected-deck-panel,
+.app-shell[data-theme='dark'] .study-setup,
 .app-shell[data-theme='dark'] .study-deck-option,
 .app-shell[data-theme='dark'] .flashcard,
 .app-shell[data-theme='dark'] .rating,
@@ -876,6 +890,8 @@ h1 {
 .app-shell[data-theme='dark'] .example-box p,
 .app-shell[data-theme='dark'] .modal h2,
 .app-shell[data-theme='dark'] .study-deck-info strong,
+.app-shell[data-theme='dark'] .setup-control,
+.app-shell[data-theme='dark'] .setup-estimate strong,
 .app-shell[data-theme='dark'] .profile strong,
 .app-shell[data-theme='dark'] .practice-tip p,
 .app-shell[data-theme='dark'] .progress-feature h2,
@@ -922,8 +938,15 @@ h1 {
 .app-shell[data-theme='dark'] .shuffle-button,
 .app-shell[data-theme='dark'] .outline-button,
 .app-shell[data-theme='dark'] .study-deck-count,
+.app-shell[data-theme='dark'] .setup-range-labels,
+.app-shell[data-theme='dark'] .setup-estimate small,
 .app-shell[data-theme='dark'] .deck-row-arrow {
   color: var(--theme-muted);
+}
+.app-shell[data-theme='dark'] .setup-control select {
+  color: var(--theme-text);
+  background: var(--theme-surface-raised);
+  border-color: var(--theme-border);
 }
 
 .app-shell[data-theme='dark'] .nav-item:hover,
