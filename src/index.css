@@ -42,6 +42,10 @@
   color-scheme: dark;
 }
 
+:root[data-theme='dark'] {
+  background: #141318;
+}
+
 * { box-sizing: border-box; }
 
 body {

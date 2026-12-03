@@ -252,6 +252,9 @@ function App() {
 
   useEffect(() => {
     localStorage.setItem('nihongo-theme', theme)
+    document.documentElement.dataset.theme = theme
+    const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+    if (themeColor) themeColor.content = theme === 'dark' ? '#141318' : '#fbfaf8'
   }, [theme])
 
   useEffect(() => {
