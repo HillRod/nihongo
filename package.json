@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "build:kanji-index": "node scripts/build-kanji-index.mjs",
     "preview": "vite preview",
-    "deploy": "npm run build && gh-pages -d dist"
+    "deploy": "npm run build && node scripts/deploy.mjs"
   },
   "dependencies": {
     "gh-pages": "^6.3.0",

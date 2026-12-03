@@ -37,6 +37,7 @@ The starter pack contains original beginner vocabulary and is not copied from a 
 
 - `npm run dev` — start the local development server
 - `npm run build` — type-check and create a production build
+- `npm run deploy` — build and publish the site to the `gh-pages` branch
 - `npm run build:kanji-index` — regenerate the compact browser index from `data/kanji/kanjiapi_full.json.zip`
 - `npm run lint` — run ESLint
 - `npm run preview` — preview the production build
