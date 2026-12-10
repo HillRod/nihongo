@@ -65,6 +65,17 @@ function makeId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }
 
+function shuffle<T>(items: T[]): T[] {
+  const shuffled = [...items]
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1))
+    const item = shuffled[index]
+    shuffled[index] = shuffled[swapIndex]
+    shuffled[swapIndex] = item
+  }
+  return shuffled
+}
+
 function isImportedKanjiDeck(value: unknown): value is KanjiDeck {
   if (typeof value !== 'object' || value === null) return false
   const deck = value as Record<string, unknown>
@@ -348,6 +359,8 @@ export default function KanjiModule({ active }: { active: boolean }) {
   const [page, setPage] = useState(0)
   const [selectedKanji, setSelectedKanji] = useState('')
   const [selectedDeckId, setSelectedDeckId] = useState('')
+  const [selectedStudyDeckIds, setSelectedStudyDeckIds] = useState<string[]>([])
+  const [studyCardLimit, setStudyCardLimit] = useState(10)
   const [confirmDeleteDeckId, setConfirmDeleteDeckId] = useState('')
   const [browsingDeckId, setBrowsingDeckId] = useState('')
   const [kanjiPendingDelete, setKanjiPendingDelete] = useState<{ deckId: string; character: string } | null>(null)
@@ -359,7 +372,7 @@ export default function KanjiModule({ active }: { active: boolean }) {
   const [importSelectedIds, setImportSelectedIds] = useState<string[]>([])
   const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge')
   const [confirmReplace, setConfirmReplace] = useState(false)
-  const [studyingDeckId, setStudyingDeckId] = useState('')
+  const [studyQueue, setStudyQueue] = useState<string[]>([])
   const [studyIndex, setStudyIndex] = useState(0)
   const [notice, setNotice] = useState('')
   const kanjiImportRef = useRef<HTMLInputElement>(null)
@@ -372,6 +385,7 @@ export default function KanjiModule({ active }: { active: boolean }) {
       setEntries(index)
       setLibrary(saved)
       setSelectedDeckId(saved.decks[0]?.id ?? '')
+      setSelectedStudyDeckIds(saved.decks[0] ? [saved.decks[0].id] : [])
       setDataReady(true)
       setLoadError('')
     }).catch((loadError: unknown) => {
@@ -442,9 +456,15 @@ export default function KanjiModule({ active }: { active: boolean }) {
   const selectedEntry = entriesByKanji.get(selectedKanji)
   const selectedDeck = library.decks.find((deck) => deck.id === selectedDeckId)
   const browsingDeck = library.decks.find((deck) => deck.id === browsingDeckId)
-  const studyingDeck = library.decks.find((deck) => deck.id === studyingDeckId)
-  const studyEntries = studyingDeck?.kanji.map((character) => entriesByKanji.get(character)).filter((entry): entry is KanjiEntry => Boolean(entry)) ?? []
+  const selectedStudyDecks = library.decks.filter((deck) => selectedStudyDeckIds.includes(deck.id))
+  const availableStudyEntries = Array.from(new Set(selectedStudyDecks.flatMap((deck) => deck.kanji)))
+    .map((character) => entriesByKanji.get(character))
+    .filter((entry): entry is KanjiEntry => Boolean(entry))
+  const sessionStudyCount = Math.min(studyCardLimit, availableStudyEntries.length)
+  const studyEntries = studyQueue.map((character) => entriesByKanji.get(character)).filter((entry): entry is KanjiEntry => Boolean(entry))
   const currentStudyEntry = studyEntries[studyIndex]
+  const isStudying = studyQueue.length > 0
+  const studyDeckLabel = selectedStudyDecks.length === 1 ? selectedStudyDecks[0].name : `${selectedStudyDecks.length} decks`
 
   const createDeck = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -521,7 +541,8 @@ export default function KanjiModule({ active }: { active: boolean }) {
     setSelectedDeckId(imported[0].id)
     setConfirmDeleteDeckId('')
     setBrowsingDeckId('')
-    setStudyingDeckId('')
+    setSelectedStudyDeckIds(importMode === 'replace' ? imported.map((deck) => deck.id) : selectedStudyDeckIds)
+    setStudyQueue([])
     setStudyIndex(0)
     setShowImportModal(false)
     setImportPreview([])
@@ -570,6 +591,7 @@ export default function KanjiModule({ active }: { active: boolean }) {
     const remainingDecks = library.decks.filter((item) => item.id !== deck.id)
     setLibrary((current) => ({ ...current, decks: current.decks.filter((item) => item.id !== deck.id) }))
     setSelectedDeckId(remainingDecks[0]?.id ?? '')
+    setSelectedStudyDeckIds((ids) => ids.filter((id) => id !== deck.id))
     setConfirmDeleteDeckId('')
     setNotice(`Deleted ${deck.name}.`)
   }
@@ -580,18 +602,37 @@ export default function KanjiModule({ active }: { active: boolean }) {
       return
     }
     setBrowsingDeckId('')
-    setStudyingDeckId(deck.id)
+    setSelectedStudyDeckIds([deck.id])
+    const entriesToStudy = Array.from(new Set(deck.kanji))
+      .map((character) => entriesByKanji.get(character))
+      .filter((entry): entry is KanjiEntry => Boolean(entry))
+    if (!entriesToStudy.length) {
+      setNotice('This deck has no kanji available in the dictionary.')
+      return
+    }
+    const queue = shuffle(entriesToStudy).slice(0, Math.min(studyCardLimit, entriesToStudy.length)).map((entry) => entry.kanji)
+    setStudyQueue(queue)
     setStudyIndex(0)
   }
 
+  const beginSelectedStudy = () => {
+    if (availableStudyEntries.length === 0) {
+      setNotice('Choose at least one kanji deck that contains characters to study.')
+      return
+    }
+    setStudyQueue(shuffle(availableStudyEntries).slice(0, sessionStudyCount).map((entry) => entry.kanji))
+    setStudyIndex(0)
+    setBrowsingDeckId('')
+  }
+
   const closeStudy = () => {
-    setStudyingDeckId('')
+    setStudyQueue([])
     setStudyIndex(0)
   }
 
   return (
     <section className="kanji-module" aria-label="Kanji library">
-      {!studyingDeck && <div className="kanji-page-heading">
+      {!isStudying && <div className="kanji-page-heading">
         <div>
           <div className="kanji-eyebrow">YOUR KANJI WORKSPACE</div>
           <h1>Kanji library<span>.</span></h1>
@@ -643,7 +684,29 @@ export default function KanjiModule({ active }: { active: boolean }) {
 
       {active && !entries.length && !loadError && <div className="kanji-loading" role="status"><span className="kanji-loader" />Loading the kanji dictionary and your decks…</div>}
 
-      {entries.length > 0 && !loadError && !studyingDeck && <div className="kanji-library-layout">
+      {entries.length > 0 && !loadError && !isStudying && <section className="kanji-study-setup">
+        <div className="kanji-study-setup-heading">
+          <div><div className="kanji-eyebrow">ACTIVE RECALL</div><h2>Plan a kanji session</h2><p>Choose one or more decks and set how many characters to study. Cards will be shuffled.</p></div>
+          <button type="button" className="kanji-primary-button" disabled={sessionStudyCount === 0} onClick={beginSelectedStudy}>Start session · {sessionStudyCount}</button>
+        </div>
+        <div className="kanji-study-selection-toolbar">
+          <span>{selectedStudyDecks.length} of {library.decks.length} decks selected</span>
+          <button type="button" className="kanji-quiet-button" disabled={!library.decks.length} onClick={() => setSelectedStudyDeckIds(selectedStudyDecks.length === library.decks.length ? [] : library.decks.map((deck) => deck.id))}>{selectedStudyDecks.length === library.decks.length ? 'Clear selection' : 'Select all decks'}</button>
+        </div>
+        {library.decks.length ? <div className="kanji-study-deck-list">
+          {library.decks.map((deck) => <label className="kanji-study-deck-option" key={deck.id}>
+            <input type="checkbox" checked={selectedStudyDeckIds.includes(deck.id)} onChange={() => setSelectedStudyDeckIds((ids) => ids.includes(deck.id) ? ids.filter((id) => id !== deck.id) : [...ids, deck.id])} />
+            <span><strong>{deck.name}</strong><small>{deck.kanji.length} kanji</small></span>
+          </label>)}
+        </div> : <p className="kanji-study-empty">Create a kanji deck and add characters to start studying.</p>}
+        <div className="kanji-study-count-control">
+          <label htmlFor="kanji-study-count">Characters in this session <strong>{sessionStudyCount}</strong></label>
+          <input id="kanji-study-count" type="range" min="1" max={Math.max(availableStudyEntries.length, 1)} value={sessionStudyCount || 1} disabled={availableStudyEntries.length === 0} onChange={(event) => setStudyCardLimit(Number(event.target.value))} />
+          <div><span>1</span><span>{availableStudyEntries.length} available</span></div>
+        </div>
+      </section>}
+
+      {entries.length > 0 && !loadError && !isStudying && <div className="kanji-library-layout">
         <div className="kanji-browser">
           <div className="kanji-search-row">
             <label className="kanji-search"><span aria-hidden="true">⌕</span><input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0) }} placeholder="Search kanji, meanings, or readings" aria-label="Search kanji, meanings, or readings" /></label>
@@ -716,7 +779,7 @@ export default function KanjiModule({ active }: { active: boolean }) {
         </aside>
       </div>}
 
-      {selectedEntry && !showDeckForm && !browsingDeck && !studyingDeck && <KanjiModal
+      {selectedEntry && !showDeckForm && !browsingDeck && !isStudying && <KanjiModal
         title={`${selectedEntry.kanji} · ${selectedEntry.meanings[0] || 'Kanji details'}`}
         onClose={() => setSelectedKanji('')}
         className="kanji-detail-modal"
@@ -731,7 +794,7 @@ export default function KanjiModule({ active }: { active: boolean }) {
         />
       </KanjiModal>}
 
-      {browsingDeck && !showDeckForm && !studyingDeck && <KanjiModal
+      {browsingDeck && !showDeckForm && !isStudying && <KanjiModal
         title={browsingDeck.name}
         subtitle={browsingDeck.description || 'Your personal kanji collection'}
         onClose={() => setBrowsingDeckId('')}
@@ -764,11 +827,11 @@ export default function KanjiModule({ active }: { active: boolean }) {
         <div className="kanji-modal-actions"><button type="button" className="kanji-quiet-button" onClick={() => setKanjiPendingDelete(null)}>Keep kanji</button><button type="button" className="kanji-delete-button" onClick={confirmKanjiRemoval}>Remove from deck</button></div>
       </KanjiModal>}
 
-      {entries.length > 0 && !loadError && studyingDeck && currentStudyEntry && <section className="kanji-study-session">
+      {entries.length > 0 && !loadError && isStudying && currentStudyEntry && <section className="kanji-study-session">
         <button type="button" className="kanji-quiet-button kanji-back-link" onClick={closeStudy}>← Back to kanji library</button>
-        <div className="kanji-study-heading"><div className="kanji-eyebrow">KANJI STUDY · {studyingDeck.name}</div><h2>Practice from memory<span>.</span></h2><p>Recall the meaning and readings, then write the character before checking the guide.</p></div>
+        <div className="kanji-study-heading"><div className="kanji-eyebrow">KANJI STUDY · {studyDeckLabel}</div><h2>Practice from memory<span>.</span></h2><p>Recall the meaning and readings, then write the character before checking the guide.</p></div>
         <div className="kanji-study-card">
-          <div className="kanji-study-progress"><span>{studyIndex + 1} / {studyEntries.length}</span><span>{studyingDeck.name}</span></div>
+          <div className="kanji-study-progress"><span>{studyIndex + 1} / {studyEntries.length}</span><span>{studyDeckLabel}</span></div>
           <div className="kanji-study-prompt"><span>{currentStudyEntry.kanji}</span><div><h3>{currentStudyEntry.meanings.join(' · ') || 'Meaning not listed'}</h3><p>On’yomi: {currentStudyEntry.on_readings.join('、') || '—'} · Kun’yomi: {currentStudyEntry.kun_readings.join('、') || '—'}</p></div></div>
           <WritingPad key={currentStudyEntry.kanji} entry={currentStudyEntry} />
           <KanjiWordExamples key={`usage-${currentStudyEntry.kanji}`} kanji={currentStudyEntry.kanji} />

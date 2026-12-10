@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { loadStoredData, saveStoredData } from './storage'
+import { loadStoredData, requestPersistentStorage, saveStoredData } from './storage'
 import type { AppData, Deck, Flashcard, StudyCardRef } from './types'
 import KanjiModule from './KanjiModule'
 import './App.css'
@@ -9,6 +9,7 @@ const createId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 const DECKS_PER_PAGE = 3
 const CARDS_PER_PAGE = 10
 type FuriganaMode = 'above' | 'below' | 'hidden'
+type PersistenceStatus = 'checking' | 'persistent' | 'best-effort' | 'unsupported' | 'error'
 const deckColors = [
   { value: 'coral', label: 'Coral' },
   { value: 'lavender', label: 'Lavender' },
@@ -182,11 +183,13 @@ function App() {
   const [data, setData] = useState<AppData>(initialData)
   const [dataReady, setDataReady] = useState(false)
   const [storageError, setStorageError] = useState('')
+  const [persistenceStatus, setPersistenceStatus] = useState<PersistenceStatus>('checking')
   const [theme, setTheme] = useState<'light' | 'dark'>(() => localStorage.getItem('nihongo-theme') === 'dark' ? 'dark' : 'light')
   const [furiganaMode, setFuriganaMode] = useState<FuriganaMode>(() => {
     const savedMode = localStorage.getItem('nihongo-furigana-mode')
     return savedMode === 'below' || savedMode === 'hidden' ? savedMode : 'above'
   })
+  const [romajiHidden, setRomajiHidden] = useState(() => localStorage.getItem('nihongo-romaji-hidden') === 'true')
   const [now, setNow] = useState(() => Date.now())
   const [activeNav, setActiveNav] = useState('Overview')
   const [selectedDeckId, setSelectedDeckId] = useState(data.decks[0]?.id ?? '')
@@ -251,6 +254,20 @@ function App() {
   }, [data, dataReady])
 
   useEffect(() => {
+    if (!dataReady) return
+    let active = true
+    requestPersistentStorage().then((persistent) => {
+      if (!active) return
+      setPersistenceStatus(persistent === null ? 'unsupported' : persistent ? 'persistent' : 'best-effort')
+    }).catch((error: unknown) => {
+      if (!active) return
+      console.error('Could not request persistent browser storage.', error)
+      setPersistenceStatus('error')
+    })
+    return () => { active = false }
+  }, [dataReady])
+
+  useEffect(() => {
     localStorage.setItem('nihongo-theme', theme)
     document.documentElement.dataset.theme = theme
     const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
@@ -260,6 +277,10 @@ function App() {
   useEffect(() => {
     localStorage.setItem('nihongo-furigana-mode', furiganaMode)
   }, [furiganaMode])
+
+  useEffect(() => {
+    localStorage.setItem('nihongo-romaji-hidden', String(romajiHidden))
+  }, [romajiHidden])
 
   useEffect(() => () => {
     if (deckCarouselScrollTimer.current !== null) window.clearTimeout(deckCarouselScrollTimer.current)
@@ -725,15 +746,21 @@ function App() {
               <button className="back-link" onClick={() => setIsStudying(false)}><Icon name="back" size={17} /> Back to overview</button>
               <div className="study-heading"><div><div className="eyebrow">STUDY SESSION · {selectedStudyDecks.length > 1 ? `MIXED REVIEW · ${selectedStudyDecks.length} DECKS` : currentDeck?.name.toUpperCase()}</div><h1>Time to remember<span className="accent-dot">.</span></h1><p>Take a breath, think of the answer, then flip when you’re ready.</p></div><button className="shuffle-button" onClick={() => { setStudyQueue((queue) => [...queue].sort(() => Math.random() - 0.5)); setCardIndex(0); setIsFlipped(false) }}><Icon name="shuffle" size={17} /> Shuffle</button></div>
               <div className="study-progress"><div className="progress-track"><span style={{ width: `${((cardIndex + 1) / studyQueue.length) * 100}%` }} /></div><span>{cardIndex + 1} <span className="muted">/ {studyQueue.length} · {Math.floor(remainingSeconds / 60)}:{String(remainingSeconds % 60).padStart(2, '0')} left</span></span></div>
-              <div className="furigana-controls" role="group" aria-label="Furigana display">
-                <span>Furigana</span>
-                {([
-                  ['above', 'Above'],
-                  ['below', 'Below'],
-                  ['hidden', 'Hide'],
-                ] as const).map(([mode, label]) => (
-                  <button key={mode} type="button" aria-pressed={furiganaMode === mode} className={furiganaMode === mode ? 'active' : ''} onClick={() => setFuriganaMode(mode)}>{label}</button>
-                ))}
+              <div className="study-display-controls">
+                <div className="furigana-controls" role="group" aria-label="Furigana display">
+                  <span>Furigana</span>
+                  {([
+                    ['above', 'Above'],
+                    ['below', 'Below'],
+                    ['hidden', 'Hide'],
+                  ] as const).map(([mode, label]) => (
+                    <button key={mode} type="button" aria-pressed={furiganaMode === mode} className={furiganaMode === mode ? 'active' : ''} onClick={() => setFuriganaMode(mode)}>{label}</button>
+                  ))}
+                </div>
+                <div className="furigana-controls" role="group" aria-label="Romaji display">
+                  <span>Romaji</span>
+                  <button type="button" aria-label="Hide romaji" aria-pressed={romajiHidden} className={romajiHidden ? 'active' : ''} onClick={() => setRomajiHidden((hidden) => !hidden)}>Hide</button>
+                </div>
               </div>
               <button className={`flashcard ${isFlipped ? 'flipped' : ''}`} onClick={() => setIsFlipped((flipped) => !flipped)} aria-label={isFlipped ? 'Show prompt side' : 'Reveal the answer'}>
                 {!isFlipped ? <div className="card-face">
@@ -747,7 +774,7 @@ function App() {
                   <div className="card-topline"><span className="card-tag answer-tag">YOUR ANSWER</span><span className="card-number">日本語</span></div>
                   <div className="answer-kana">{currentCard.kana}</div>
                   {currentCard.kanji && <div className="answer-kanji"><FuriganaText text={currentCard.kanji} mode={furiganaMode} /></div>}
-                  {currentCard.reading && <div className="answer-reading">{currentCard.reading}</div>}
+                  {!romajiHidden && currentCard.reading && <div className="answer-reading">{currentCard.reading}</div>}
                   <div className="answer-divider" />
                   <div className="answer-meaning">{currentCard.english}{currentCard.spanish ? <span> · {currentCard.spanish}</span> : null}</div>
                   {currentCard.example && <div className="example-box"><p><FuriganaText text={currentCard.example} mode={furiganaMode} /></p><span>{currentCard.exampleTranslation}</span></div>}
@@ -766,6 +793,7 @@ function App() {
           ) : activeNav === 'My decks' ? (
             <section className="decks-page">
               <div className="page-heading-row"><div><div className="eyebrow">YOUR PERSONAL LIBRARY</div><h1>My decks<span className="accent-dot">.</span></h1><p>Build a collection that makes learning feel like yours.</p></div><button className="primary-button" onClick={openNewDeckForm}><Icon name="plus" size={18} /> Create a deck</button></div>
+              {persistenceStatus !== 'checking' && <p className="storage-retention-note" role="status">{persistenceStatus === 'persistent' ? 'This browser has granted protection against automatic storage eviction. Export a JSON backup for safekeeping.' : persistenceStatus === 'best-effort' ? 'Your library is saved on this device, but the browser may clear it automatically. Export a JSON backup regularly.' : persistenceStatus === 'unsupported' ? 'Your library is saved on this device, but storage protection is unavailable in this browser. Export a JSON backup regularly.' : 'Could not confirm storage protection. Export a JSON backup regularly.'}</p>}
               <div className="deck-toolbar"><span>{data.decks.length} decks · {allCards.length} cards</span><div><button className="outline-button" onClick={() => { setExportSelectedIds(data.decks.map((deck) => deck.id)); setShowExportModal(true) }}><Icon name="download" size={16} /> Export JSON</button><button className="outline-button" onClick={() => importRef.current?.click()}><Icon name="upload" size={16} /> Import file</button><button className="outline-button" onClick={importProjectDecks}>Project starter</button><input ref={importRef} className="visually-hidden" type="file" accept="application/json,.json" onChange={importDecks} /></div></div>
               <div className="deck-grid">{visibleDecks.map((deck) => <DeckCard key={deck.id} deck={deck} onStudy={() => openStudy(deck)} onSelect={() => selectLibraryDeck(deck)} onEdit={() => openDeckEditor(deck)} onDelete={() => requestDeckDelete(deck)} selected={deck.id === selectedDeckId} />)}</div>
               <div className="deck-carousel" ref={deckCarouselRef} role="region" aria-label="Deck carousel" aria-roledescription="carousel" onScroll={handleDeckCarouselScroll}>

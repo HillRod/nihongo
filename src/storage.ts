@@ -6,6 +6,11 @@ const STORE_NAME = 'app-state'
 const STATE_KEY = 'main'
 const LEGACY_STORAGE_KEY = 'nihongo-study-data-v1'
 
+export async function requestPersistentStorage(): Promise<boolean | null> {
+  if (!navigator.storage || typeof navigator.storage.persist !== 'function') return null
+  return navigator.storage.persist()
+}
+
 function isFlashcard(value: unknown): value is Flashcard {
   if (typeof value !== 'object' || value === null) return false
   const card = value as Record<string, unknown>
