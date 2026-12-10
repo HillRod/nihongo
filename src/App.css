@@ -566,6 +566,11 @@ h1 {
 .setup-estimate span { display: grid; gap: 4px; }
 .setup-estimate strong { color: #62594f; font-size: 11px; }
 .setup-estimate small { color: #9c938a; font-size: 9px; line-height: 1.45; }
+.include-not-due-option { display: flex; grid-column: 1 / -1; align-items: flex-start; gap: 10px; padding-top: 13px; color: #655c53; border-top: 1px solid #f0ede8; cursor: pointer; }
+.include-not-due-option input { width: 15px; height: 15px; flex: 0 0 auto; margin: 0; accent-color: var(--accent-strong); cursor: pointer; }
+.include-not-due-option > span { display: grid; gap: 4px; }
+.include-not-due-option strong { font-size: 10px; }
+.include-not-due-option small { color: #9c938a; font-size: 9px; font-weight: 400; }
 
 .study-page { width: min(690px, 100%); margin: 0 auto; }
 .back-link { display: inline-flex; align-items: center; gap: 7px; padding: 0; color: #8e867e; background: none; border: 0; cursor: pointer; font-size: 10px; }
@@ -950,6 +955,13 @@ h1 {
 .app-shell[data-theme='dark'] .setup-range-labels,
 .app-shell[data-theme='dark'] .setup-estimate small,
 .app-shell[data-theme='dark'] .deck-row-arrow {
+  color: var(--theme-muted);
+}
+.app-shell[data-theme='dark'] .include-not-due-option {
+  color: var(--theme-text);
+  border-color: var(--theme-border);
+}
+.app-shell[data-theme='dark'] .include-not-due-option small {
   color: var(--theme-muted);
 }
 .app-shell[data-theme='dark'] .setup-control select {

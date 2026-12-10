@@ -200,6 +200,7 @@ function App() {
   const [isFlipped, setIsFlipped] = useState(false)
   const [cardIndex, setCardIndex] = useState(0)
   const [studyQueue, setStudyQueue] = useState<StudyCardRef[]>([])
+  const [includeNotDueCards, setIncludeNotDueCards] = useState(false)
   const [studyDurationMinutes, setStudyDurationMinutes] = useState(10)
   const [studyCardLimit, setStudyCardLimit] = useState(10)
   const [sessionEndsAt, setSessionEndsAt] = useState<number | null>(null)
@@ -313,7 +314,7 @@ function App() {
   const dueCount = allCards.filter((card) => card.dueAt <= now).length
   const selectedStudyCards = selectedStudyDecks.flatMap((deck) => deck.cards.map((card) => ({ ...card, deckId: deck.id })))
   const selectedDueCount = selectedStudyCards.filter((card) => card.dueAt <= now).length
-  const eligibleStudyCount = selectedDueCount || selectedStudyCards.length
+  const eligibleStudyCount = includeNotDueCards || selectedDueCount === 0 ? selectedStudyCards.length : selectedDueCount
   const sessionCardCount = Math.min(studyCardLimit, eligibleStudyCount)
   const reviewedCount = data.lastStudyDate === today() ? data.studiedToday : 0
   const studyDateSet = useMemo(() => new Set(data.studyDates), [data.studyDates])
@@ -413,9 +414,16 @@ function App() {
       setNotice('Choose at least one deck that contains cards to study.')
       return
     }
-    const dueCards = cards.filter((card) => card.dueAt <= Date.now())
-    const queue = (dueCards.length ? dueCards : cards)
-      .sort((a, b) => a.dueAt - b.dueAt || Math.random() - 0.5)
+    const currentTime = Date.now()
+    const dueCards = cards.filter((card) => card.dueAt <= currentTime)
+    const cardsToStudy = includeNotDueCards || dueCards.length === 0 ? cards : dueCards
+    const queue = cardsToStudy
+      .sort((a, b) => {
+        const aIsDue = a.dueAt <= currentTime
+        const bIsDue = b.dueAt <= currentTime
+        if (aIsDue !== bIsDue) return aIsDue ? -1 : 1
+        return a.dueAt - b.dueAt || Math.random() - 0.5
+      })
       .slice(0, cardLimit)
       .map(({ deckId, cardId }) => ({ deckId, cardId }))
     if (queue.length === 0) {
@@ -836,6 +844,10 @@ function App() {
                   <div className="setup-range-labels"><span>1</span><span>{eligibleStudyCount} available</span></div>
                 </div>
                 <div className="setup-estimate"><Icon name="spark" size={17} /><span><strong>About {sessionCardCount} min</strong><small>Estimated at 1 minute per card. The session stops at your time limit.</small></span></div>
+                <label className="include-not-due-option">
+                  <input type="checkbox" checked={includeNotDueCards} onChange={(event) => setIncludeNotDueCards(event.target.checked)} />
+                  <span><strong>Include cards that aren’t due yet</strong><small>Due cards will still come first.</small></span>
+                </label>
               </div>
               <div className="study-deck-list">{data.decks.map((deck) => <label key={deck.id} className={`study-deck-option ${selectedStudyDeckIds.includes(deck.id) ? 'checked' : ''}`}><input type="checkbox" checked={selectedStudyDeckIds.includes(deck.id)} onChange={() => toggleStudyDeck(deck.id)} /><span className={`deck-row-art ${deck.color}`}>{deck.color === 'coral' ? 'あ' : deck.color === 'lavender' ? 'い' : 'う'}</span><span className="study-deck-info"><strong>{deck.name}</strong><small>{deck.description}</small></span><span className="study-deck-count">{deck.cards.length} cards · {deck.cards.filter((card) => card.dueAt <= now).length} due</span></label>)}</div>
             </section>
